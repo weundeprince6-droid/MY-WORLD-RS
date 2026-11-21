@@ -92,6 +92,43 @@ const summary = (id, x) => ({ id, plan: x.plan, planLabel: x.planLabel, amount: 
   buyerEmail: x.buyerEmail, paymentStatus: x.paymentStatus, paymentReference: x.paymentReference.slice(0, 80),
   status: x.status, createdAt: x.createdAt, expiresAt: x.expiresAt, activatedAt: x.activatedAt, revokedAt: x.revokedAt });
 const saveLicense = (env, id, x) => env.LICENSES.put("lic:" + id, JSON.stringify(x), { metadata: summary(id, x) });
+
+// ---- Comptes abonnés (identifiant + mot de passe créés par l'administrateur, sans licence) ----
+const ALPHA = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // 32 signes, sans 0/O/1/I pour éviter les confusions à la lecture
+const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => ALPHA[x % 32]).join("");
+const newUsername = () => "ABO-" + rnd(5);
+const newPassword = () => rnd(4) + "-" + rnd(4) + "-" + rnd(4); // 60 bits au hasard : un simple hachage salé suffit (pas de mot de passe choisi par un humain)
+const cleanUser = (v) => String(v || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+const cleanPass = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const sha = async (s) => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
+const hashPass = (pw, salt) => sha(salt + ":" + cleanPass(pw));
+const sameText = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const aboSummary = (x) => ({ username: x.username, name: x.name, phone: x.phone, plan: x.plan, planLabel: x.planLabel, status: x.status,
+  expiresAt: x.expiresAt, createdAt: x.createdAt, lastLoginAt: x.lastLoginAt || null });
+const saveAbo = (env, x) => env.LICENSES.put("abo:" + x.username, JSON.stringify(x), { metadata: aboSummary(x) });
+const aboOut = (x) => ({ ...x, expiresAt: iso(x.expiresAt), createdAt: iso(x.createdAt), lastLoginAt: iso(x.lastLoginAt) });
+const aboEntitlement = (x) => {
+  const live = x.status === "active" && (!x.expiresAt || x.expiresAt > Date.now());
+  return live ? { active: true, plan: x.plan, planLabel: x.planLabel, expiresAt: iso(x.expiresAt) } : { active: false, plan: "free" };
+};
+function planDates(plan, current) { // renouvellement : s'ajoute à la fin de l'abonnement en cours ; « à vie » n'est jamais raccourci
+  const p = PRICES[plan], now = Date.now();
+  if (current && current.status === "active" && current.plan === "lifetime") return { plan: "lifetime", expiresAt: null };
+  if (!p.days) return { plan, expiresAt: null };
+  const base = current && current.expiresAt && current.expiresAt > now ? current.expiresAt : now;
+  return { plan, expiresAt: base + p.days * 86400000 };
+}
+async function getSubscriber(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  const tok = auth.startsWith("Bearer lps_") ? auth.slice(7) : "";
+  if (!tok) throw new HttpError(401, "Connexion requise.");
+  const ses = await env.LICENSES.get("ses:" + await sha(tok), "json");
+  if (!ses) throw new HttpError(401, "Session expirée. Reconnectez-vous.");
+  const x = await env.LICENSES.get("abo:" + ses.u, "json");
+  if (!x || x.sv !== ses.v) throw new HttpError(401, "Session expirée. Reconnectez-vous.");
+  if (x.status !== "active") throw new HttpError(403, "Ce compte est suspendu. Contactez l'administrateur.");
+  return x;
+}
 const readJson = async (request) => { try { return await request.json(); } catch (e) { return {}; } };
 
 const routes = {
@@ -251,7 +288,93 @@ const routes = {
     return { ok: true };
   },
 
+  // ---- Abonnés : création par l'administrateur, connexion par identifiant et mot de passe ----
+  async lecteurProCreateSubscriber(request, env) {
+    const admin = await getAdmin(request, env);
+    const body = await readJson(request);
+    const plan = String(body.plan || ""), note = String(body.paymentReference || "").trim().slice(0, 160);
+    const name = String(body.name || "").trim().slice(0, 60), phone = String(body.phone || "").replace(/[^0-9+ ]/g, "").slice(0, 20);
+    if (!Object.prototype.hasOwnProperty.call(PRICES, plan)) throw new HttpError(400, "Formule invalide.");
+    if (note.length < 4) throw new HttpError(400, "Ajoutez une référence de paiement vérifiée (au moins 4 caractères).");
+    let username = newUsername();
+    for (let i = 0; i < 5 && await env.LICENSES.get("abo:" + username); i++) username = newUsername();
+    if (await env.LICENSES.get("abo:" + username)) throw new HttpError(500, "Réessayez.");
+    const password = newPassword(), salt = hex(16), p = PRICES[plan], d = planDates(plan, null), now = Date.now();
+    await saveAbo(env, { username, name, phone, plan: d.plan, planLabel: PRICES[d.plan].label, status: "active", expiresAt: d.expiresAt,
+      salt, hash: await hashPass(password, salt), sv: 1, createdAt: now, createdBy: admin.uid, lastLoginAt: null,
+      payments: [{ ref: note, plan, amount: p.amount, currency: p.currency, at: now }] });
+    return { ok: true, username, password, plan, planLabel: p.label, expiresAt: iso(d.expiresAt) };
+  },
+
+  async lecteurProListSubscribers(request, env) {
+    await getAdmin(request, env);
+    const items = (await listAll(env, "abo:")).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 200);
+    return { subscribers: items.map(x => ({ ...x, expiresAt: iso(x.expiresAt), createdAt: iso(x.createdAt), lastLoginAt: iso(x.lastLoginAt) })) };
+  },
+
+  async lecteurProRenewSubscriber(request, env) {
+    await getAdmin(request, env);
+    const body = await readJson(request), username = cleanUser(body.username), plan = String(body.plan || "");
+    const note = String(body.paymentReference || "").trim().slice(0, 160);
+    if (!Object.prototype.hasOwnProperty.call(PRICES, plan)) throw new HttpError(400, "Formule invalide.");
+    if (note.length < 4) throw new HttpError(400, "Ajoutez une référence de paiement vérifiée (au moins 4 caractères).");
+    const x = await env.LICENSES.get("abo:" + username, "json");
+    if (!x) throw new HttpError(404, "Abonné introuvable.");
+    const d = planDates(plan, x), p = PRICES[plan];
+    Object.assign(x, { plan: d.plan, planLabel: PRICES[d.plan].label, expiresAt: d.expiresAt });
+    x.payments = [...(x.payments || []), { ref: note, plan, amount: p.amount, currency: p.currency, at: Date.now() }].slice(-20);
+    await saveAbo(env, x);
+    return { ok: true, expiresAt: iso(x.expiresAt), planLabel: x.planLabel };
+  },
+
+  async lecteurProSetSubscriberStatus(request, env) {
+    await getAdmin(request, env);
+    const body = await readJson(request), username = cleanUser(body.username), status = String(body.status || "");
+    if (status !== "active" && status !== "suspended") throw new HttpError(400, "État invalide.");
+    const x = await env.LICENSES.get("abo:" + username, "json");
+    if (!x) throw new HttpError(404, "Abonné introuvable.");
+    x.status = status; await saveAbo(env, x);
+    return { ok: true };
+  },
+
+  // Nouveau mot de passe : les anciennes connexions de l'abonné sont coupées.
+  async lecteurProResetSubscriberPassword(request, env) {
+    await getAdmin(request, env);
+    const username = cleanUser((await readJson(request)).username);
+    const x = await env.LICENSES.get("abo:" + username, "json");
+    if (!x) throw new HttpError(404, "Abonné introuvable.");
+    const password = newPassword(); x.salt = hex(16); x.hash = await hashPass(password, x.salt); x.sv = (x.sv || 1) + 1;
+    await saveAbo(env, x);
+    return { ok: true, username, password };
+  },
+
+  async lecteurProSubscriberLogin(request, env) {
+    const body = await readJson(request), username = cleanUser(body.username), now = Date.now(), WIN = 15 * 60000;
+    const ip = request.headers.get("CF-Connecting-IP") || "inconnue";
+    const ipKey = "lim:ip:" + ip, userKey = "lim:abo:" + username;
+    const ipHits = ((await env.LICENSES.get(ipKey, "json")) || []).filter(t => t > now - WIN);
+    const fails = ((await env.LICENSES.get(userKey, "json")) || []).filter(t => t > now - WIN);
+    if (ipHits.length >= 40 || fails.length >= 8) throw new HttpError(429, "Trop de tentatives. Réessayez dans 15 minutes.");
+    ipHits.push(now); await env.LICENSES.put(ipKey, JSON.stringify(ipHits), { expirationTtl: 900 });
+    const x = username ? await env.LICENSES.get("abo:" + username, "json") : null;
+    const ok = x && sameText(await hashPass(body.password, x.salt), x.hash);
+    if (!ok) { fails.push(now); await env.LICENSES.put(userKey, JSON.stringify(fails), { expirationTtl: 900 }); throw new HttpError(401, "Identifiant ou mot de passe incorrect."); }
+    if (x.status !== "active") throw new HttpError(403, "Ce compte est suspendu. Contactez l'administrateur.");
+    await env.LICENSES.delete(userKey);
+    const token = "lps_" + hex(32);
+    await env.LICENSES.put("ses:" + await sha(token), JSON.stringify({ u: x.username, v: x.sv }), { expirationTtl: 30 * 86400 });
+    x.lastLoginAt = now; await saveAbo(env, x);
+    return { ok: true, token, username: x.username, name: x.name, entitlement: aboEntitlement(x) };
+  },
+
+  async lecteurProSubscriberLogout(request, env) {
+    const auth = request.headers.get("Authorization") || "";
+    if (auth.startsWith("Bearer lps_")) await env.LICENSES.delete("ses:" + await sha(auth.slice(7)));
+    return { ok: true };
+  },
+
   async lecteurProGetEntitlement(request, env) {
+    if ((request.headers.get("Authorization") || "").startsWith("Bearer lps_")) return aboEntitlement(await getSubscriber(request, env));
     const user = await getUser(request, env);
     const x = await env.LICENSES.get("ent:" + user.uid, "json");
     if (!x) return { active: false, plan: "free" };
