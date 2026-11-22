@@ -1,0 +1,425 @@
+{
+"generated": "auto",
+"channels": [
+{
+"id": "beinsports",
+"name": "beIN SPORTS (gratuit)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsnews",
+"name": "beIN SPORTS NEWS (gratuit)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsxtra2",
+"name": "beIN SPORTS XTRA 2",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsxtra3",
+"name": "beIN SPORTS XTRA 3",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsxtra4",
+"name": "beIN SPORTS XTRA 4",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsxtra5",
+"name": "beIN SPORTS XTRA 5",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsxtra6",
+"name": "beIN SPORTS XTRA 6",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsxtra7",
+"name": "beIN SPORTS XTRA 7",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsxtra8",
+"name": "beIN SPORTS XTRA 8",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "beinsportsxtra9",
+"name": "beIN SPORTS XTRA 9",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": true
+},
+{
+"id": "dstvstream",
+"name": "DStv Stream / SuperSport (payant)",
+"category": "Sport",
+"language": "RDC",
+"externalOnly": true
+},
+{
+"id": "canalplusrdc",
+"name": "CANAL+ RDC (payant)",
+"category": "Sport",
+"language": "RDC",
+"externalOnly": true
+},
+{
+"id": "startimeson",
+"name": "StarTimes ON (gratuit + premium)",
+"category": "Sport",
+"language": "RDC",
+"externalOnly": true
+},
+{
+"id": "newworldtvfree",
+"name": "New World TV (5 chaînes gratuites)",
+"category": "Francophone",
+"language": "Afrique",
+"externalOnly": true
+},
+{
+"id": "fifaplus",
+"name": "FIFA+ sur DAZN (gratuit)",
+"category": "Sport",
+"language": "International",
+"externalOnly": true
+},
+{
+"id": "france24",
+"name": "FRANCE 24",
+"category": "Francophone",
+"language": "Français",
+"externalOnly": false
+},
+{
+"id": "euronews",
+"name": "Euronews FR",
+"category": "Francophone",
+"language": "Français",
+"externalOnly": false
+},
+{
+"id": "franceinfo",
+"name": "franceinfo",
+"category": "Francophone",
+"language": "Français",
+"externalOnly": false
+},
+{
+"id": "tv5monde",
+"name": "TV5MONDE",
+"category": "Francophone",
+"language": "Français",
+"externalOnly": false
+},
+{
+"id": "tv5info",
+"name": "TV5MONDE Info",
+"category": "Francophone",
+"language": "Français",
+"externalOnly": false
+},
+{
+"id": "rdcdirect",
+"name": "RDC en direct",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "rtnc",
+"name": "RTNC",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "bonetv",
+"name": "B-One TV",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "digitalcongotv",
+"name": "Digital Congo TV",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "tele50",
+"name": "Télé 50",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "antennea",
+"name": "Antenne A",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "topcongotv",
+"name": "Top Congo TV",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "okapitv",
+"name": "Radio Okapi (vidéo)",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "actualitecd",
+"name": "Actualité.cd",
+"category": "Congo",
+"language": "RDC",
+"externalOnly": false
+},
+{
+"id": "africanewsfr",
+"name": "Africanews Français",
+"category": "Francophone",
+"language": "Français",
+"externalOnly": false
+},
+{
+"id": "rfi",
+"name": "RFI",
+"category": "Francophone",
+"language": "Français",
+"externalOnly": false
+},
+{
+"id": "citizentv",
+"name": "Citizen TV Kenya",
+"category": "Swahili",
+"language": "Kiswahili",
+"externalOnly": false
+},
+{
+"id": "ntvkenya",
+"name": "NTV Kenya",
+"category": "Swahili",
+"language": "Kiswahili",
+"externalOnly": false
+},
+{
+"id": "ktnnews",
+"name": "KTN News Kenya",
+"category": "Swahili",
+"language": "Kiswahili",
+"externalOnly": false
+},
+{
+"id": "tv47",
+"name": "TV47 Kenya",
+"category": "Swahili",
+"language": "Kiswahili",
+"externalOnly": false
+},
+{
+"id": "channelten",
+"name": "Channel Ten (Tanzanie)",
+"category": "Swahili",
+"language": "Kiswahili",
+"externalOnly": false
+},
+{
+"id": "azamtv",
+"name": "Azam TV (Tanzanie)",
+"category": "Swahili",
+"language": "Kiswahili",
+"externalOnly": false
+},
+{
+"id": "cloudstv",
+"name": "Clouds TV (Tanzanie)",
+"category": "Swahili",
+"language": "Kiswahili",
+"externalOnly": false
+},
+{
+"id": "africanews_en",
+"name": "Africanews English",
+"category": "English",
+"language": "English",
+"externalOnly": false
+},
+{
+"id": "cnbcafrica",
+"name": "CNBC Africa",
+"category": "English",
+"language": "English",
+"externalOnly": false
+},
+{
+"id": "sportfoot",
+"name": "Football en direct",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "sportfr",
+"name": "Sport en direct (FR)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "sportbasket",
+"name": "Basket en direct",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "sportcombat",
+"name": "Combat en direct",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "sportauto",
+"name": "Auto & Moto en direct",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "sportafrique",
+"name": "Sport Afrique en direct",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "redbull",
+"name": "Red Bull TV",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "olympics",
+"name": "Olympics",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "uefaofficiel",
+"name": "UEFA – Ligue des champions",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "premierleagueoff",
+"name": "Premier League (officiel)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "laligaoff",
+"name": "LaLiga (officiel)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "serieaoff",
+"name": "Serie A (officiel)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "bundesligaoff",
+"name": "Bundesliga (officiel)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "ligue1off",
+"name": "Ligue 1 (officiel)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "supersportoff",
+"name": "SuperSport (officiel)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "caftvoff",
+"name": "CAF TV (officiel)",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "daznfoot",
+"name": "DAZN Football",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "skysportsnews",
+"name": "Sky Sports News",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "nba",
+"name": "NBA",
+"category": "Sport",
+"language": "Sport",
+"externalOnly": false
+},
+{
+"id": "abcnews",
+"name": "ABC News Live",
+"category": "English",
+"language": "English",
+"externalOnly": false
+}
+]
+}
