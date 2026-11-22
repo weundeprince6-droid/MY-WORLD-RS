@@ -102,6 +102,14 @@ const cleanUser = (v) => String(v || "").trim().toUpperCase().replace(/[^A-Z0-9-
 const cleanPass = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const sha = async (s) => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
 const hashPass = (pw, salt) => sha(salt + ":" + cleanPass(pw));
+// Mot de passe choisi par l'abonné : dérivation PBKDF2 (hv = 2) ; les mots de passe générés restent en hv 1.
+const hashPassV2 = async (pw, salt) => {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(pw)), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 10000 }, key, 256);
+  return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, "0")).join("");
+};
+const checkPass = async (x, pw) => sameText(x.hv === 2 ? await hashPassV2(pw, x.salt) : await hashPass(pw, x.salt), x.hash);
+const SESSION_DAYS = 365; // la connexion est gardée sur l'appareil : on ne la redemande pas
 const sameText = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 const aboSummary = (x) => ({ username: x.username, name: x.name, phone: x.phone, plan: x.plan, planLabel: x.planLabel, status: x.status,
   expiresAt: x.expiresAt, createdAt: x.createdAt, lastLoginAt: x.lastLoginAt || null });
@@ -122,11 +130,13 @@ async function getSubscriber(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const tok = auth.startsWith("Bearer lps_") ? auth.slice(7) : "";
   if (!tok) throw new HttpError(401, "Connexion requise.");
-  const ses = await env.LICENSES.get("ses:" + await sha(tok), "json");
+  const sesKey = "ses:" + await sha(tok);
+  const ses = await env.LICENSES.get(sesKey, "json");
   if (!ses) throw new HttpError(401, "Session expirée. Reconnectez-vous.");
   const x = await env.LICENSES.get("abo:" + ses.u, "json");
   if (!x || x.sv !== ses.v) throw new HttpError(401, "Session expirée. Reconnectez-vous.");
   if (x.status !== "active") throw new HttpError(403, "Ce compte est suspendu. Contactez l'administrateur.");
+  if (!ses.t || Date.now() - ses.t > 30 * 86400000) await env.LICENSES.put(sesKey, JSON.stringify({ ...ses, t: Date.now() }), { expirationTtl: SESSION_DAYS * 86400 }); // session glissante
   return x;
 }
 const readJson = async (request) => { try { return await request.json(); } catch (e) { return {}; } };
@@ -343,7 +353,7 @@ const routes = {
     const username = cleanUser((await readJson(request)).username);
     const x = await env.LICENSES.get("abo:" + username, "json");
     if (!x) throw new HttpError(404, "Abonné introuvable.");
-    const password = newPassword(); x.salt = hex(16); x.hash = await hashPass(password, x.salt); x.sv = (x.sv || 1) + 1;
+    const password = newPassword(); x.salt = hex(16); x.hash = await hashPass(password, x.salt); delete x.hv; x.sv = (x.sv || 1) + 1;
     await saveAbo(env, x);
     return { ok: true, username, password };
   },
@@ -357,14 +367,39 @@ const routes = {
     if (ipHits.length >= 40 || fails.length >= 8) throw new HttpError(429, "Trop de tentatives. Réessayez dans 15 minutes.");
     ipHits.push(now); await env.LICENSES.put(ipKey, JSON.stringify(ipHits), { expirationTtl: 900 });
     const x = username ? await env.LICENSES.get("abo:" + username, "json") : null;
-    const ok = x && sameText(await hashPass(body.password, x.salt), x.hash);
+    const ok = x && await checkPass(x, body.password);
     if (!ok) { fails.push(now); await env.LICENSES.put(userKey, JSON.stringify(fails), { expirationTtl: 900 }); throw new HttpError(401, "Identifiant ou mot de passe incorrect."); }
     if (x.status !== "active") throw new HttpError(403, "Ce compte est suspendu. Contactez l'administrateur.");
     await env.LICENSES.delete(userKey);
     const token = "lps_" + hex(32);
-    await env.LICENSES.put("ses:" + await sha(token), JSON.stringify({ u: x.username, v: x.sv }), { expirationTtl: 30 * 86400 });
+    await env.LICENSES.put("ses:" + await sha(token), JSON.stringify({ u: x.username, v: x.sv, t: now }), { expirationTtl: SESSION_DAYS * 86400 });
     x.lastLoginAt = now; await saveAbo(env, x);
     return { ok: true, token, username: x.username, name: x.name, entitlement: aboEntitlement(x) };
+  },
+
+  // L'abonné change lui-même son identifiant et/ou son mot de passe (facultatif).
+  async lecteurProSubscriberUpdateCredentials(request, env) {
+    const x = await getSubscriber(request, env), body = await readJson(request), now = Date.now(), WIN = 15 * 60000;
+    const userKey = "lim:abo:" + x.username;
+    const fails = ((await env.LICENSES.get(userKey, "json")) || []).filter(t => t > now - WIN);
+    if (fails.length >= 8) throw new HttpError(429, "Trop de tentatives. Réessayez dans 15 minutes.");
+    if (!(await checkPass(x, body.currentPassword))) { fails.push(now); await env.LICENSES.put(userKey, JSON.stringify(fails), { expirationTtl: 900 }); throw new HttpError(401, "Mot de passe actuel incorrect."); }
+    const wantUser = body.newUsername ? cleanUser(body.newUsername) : x.username, wantPass = body.newPassword ? String(body.newPassword) : "";
+    if (wantUser === x.username && !wantPass) throw new HttpError(400, "Rien à modifier : entrez un nouvel identifiant ou un nouveau mot de passe.");
+    if (wantUser !== x.username) {
+      if (wantUser.length < 4 || wantUser.length > 24) throw new HttpError(400, "L'identifiant doit contenir de 4 à 24 caractères (lettres, chiffres, tiret).");
+      if (await env.LICENSES.get("abo:" + wantUser)) throw new HttpError(409, "Cet identifiant est déjà pris. Choisissez-en un autre.");
+    }
+    if (wantPass && (wantPass.length < 8 || wantPass.length > 100)) throw new HttpError(400, "Le mot de passe doit contenir au moins 8 caractères.");
+    if (wantPass && /^(.)\1+$/.test(wantPass)) throw new HttpError(400, "Mot de passe trop simple.");
+    const old = x.username;
+    x.username = wantUser; x.sv = (x.sv || 1) + 1;
+    if (wantPass) { x.salt = hex(16); x.hv = 2; x.hash = await hashPassV2(wantPass, x.salt); }
+    await saveAbo(env, x);
+    if (old !== wantUser) await env.LICENSES.delete("abo:" + old);
+    const token = request.headers.get("Authorization").slice(7); // la session de cet appareil continue ; les autres sont déconnectées
+    await env.LICENSES.put("ses:" + await sha(token), JSON.stringify({ u: x.username, v: x.sv, t: now }), { expirationTtl: SESSION_DAYS * 86400 });
+    return { ok: true, username: x.username, passwordChanged: !!wantPass };
   },
 
   async lecteurProSubscriberLogout(request, env) {
