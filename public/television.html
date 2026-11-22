@@ -673,6 +673,30 @@ body.tv-fullscreen #stage{display:block!important;position:fixed!important;inset
 body.tv-fullscreen #viewer{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#05080d!important}
 body.tv-fullscreen #titleBar,body.tv-fullscreen #controls{display:none!important}
 body.tv-fullscreen #viewer #tvPane{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;gap:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important}
+#tvGallery{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:#07090d;color:#fff}
+#tvGallery[hidden]{display:none!important}
+#tvGallery .tg-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid #202734;background:#050608}
+#tvGallery .tg-top h2{margin:0;font-size:20px;flex:1;min-width:160px}
+#tvGallery .tg-top input{padding:10px 12px;border-radius:10px;border:1px solid #354258;background:#141e2d;color:#fff;min-width:200px;font-size:14px}
+#tvGallery .tg-top button{padding:10px 14px;border-radius:10px;border:1px solid #354258;background:#141e2d;color:#fff;font-weight:700;cursor:pointer;font-size:13px}
+#tvGallery .tg-top button.go{background:linear-gradient(135deg,#1f9d63,#177a4d);border:0}
+#tvGallery .tg-chips{display:flex;gap:8px;overflow-x:auto;padding:12px 22px;border-bottom:1px solid #151b26;scrollbar-width:thin}
+#tvGallery .tg-chips button{flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid #354258;background:#10161f;color:#cfd8e6;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+#tvGallery .tg-chips button.on{background:#e5b84a;color:#1a1300;border-color:#e5b84a}
+#tvGallery .tg-body{flex:1;min-height:0;overflow:auto;padding:6px 22px 40px}
+#tvGallery .tg-sec h3{margin:22px 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+#tvGallery .tg-sec h3 small{color:#8fa0b8;font-weight:600}
+#tvGallery .tg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+#tvGallery .tg-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:112px;padding:14px;border-radius:14px;border:1px solid #263247;background:linear-gradient(160deg,#16202f,#0d131c);color:#fff;text-align:left;cursor:pointer;font:inherit}
+#tvGallery .tg-card:hover,#tvGallery .tg-card:focus-visible{border-color:#e5b84a;transform:translateY(-2px);outline:0}
+#tvGallery .tg-card.active{border-color:#1fbf75;box-shadow:0 0 0 2px #1fbf7555}
+#tvGallery .tg-flag{font-size:30px;line-height:1}
+#tvGallery .tg-name{font-weight:800;font-size:14px;line-height:1.25;word-break:break-word}
+#tvGallery .tg-sub{font-size:11px;color:#8fa0b8}
+#tvGallery .tg-fav{position:absolute;top:8px;right:8px;border:0;background:transparent;color:#9aa8bd;font-size:18px;cursor:pointer;padding:2px 5px}
+#tvGallery .tg-fav.on{color:#ffd166}
+#tvGallery .tg-empty{padding:40px 0;color:#8fa0b8;text-align:center}
+@media(max-width:640px){#tvGallery .tg-top,#tvGallery .tg-chips,#tvGallery .tg-body{padding-left:12px;padding-right:12px}#tvGallery .tg-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
 #tvPane .tv-globalbar{height:52px;min-height:52px;display:flex;align-items:center;gap:18px;padding:0 22px;background:#050608;border-bottom:1px solid #202734;color:#fff}
 #tvPane .tv-global-brand{display:flex;align-items:center;gap:12px;font-size:16px}
 #tvPane .tv-global-brand span{display:grid;place-items:center;width:28px;height:28px;border-radius:6px;background:#087a5c;color:white;font-weight:900;font-size:11px}
@@ -1482,7 +1506,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         </div>
       </section>
       <section id="tvPane" hidden>
-        <header class="tv-globalbar"><div class="tv-global-brand"><span>MW</span><strong>My World RS</strong></div><div class="tv-global-caption">TÉLÉVISION EN DIRECT</div></header>
+        <header class="tv-globalbar"><div class="tv-global-brand"><span>MW</span><strong>My World RS</strong></div><div class="tv-global-caption">TÉLÉVISION EN DIRECT</div><button type="button" id="tvGalBtn" style="margin-left:auto;padding:8px 14px;border-radius:9px;border:1px solid #354258;background:#141e2d;color:#fff;font-weight:700;cursor:pointer">▦ Galerie des chaînes</button></header>
+        <div id="tvGallery" hidden role="dialog" aria-label="Galerie des chaînes TV"><div class="tg-top"><h2>📺 Toutes les chaînes</h2><input id="tvGalSearch" type="search" placeholder="Rechercher une chaîne…" aria-label="Rechercher une chaîne"><button type="button" class="go" id="tvGalMatchs">⚽ Matchs en direct</button><button type="button" id="tvGalClose" hidden>✕ Reprendre la chaîne</button></div><div class="tg-chips" id="tvGalChips"></div><div class="tg-body" id="tvGalBody"></div></div>
         <div class="tv-shell">
         <aside class="tv-sidebar">
           <div class="tv-side-title"><span>📺</span><strong>Chaînes TV</strong></div>
@@ -3901,7 +3926,8 @@ function renderResume() {
     tvLoadFree();
     // Au premier affichage, démarrer la chaîne par défaut. Aux retours suivants,
     // conserver le flux et la chaîne déjà sélectionnés sans relancer la vidéo.
-    if (tvQuotaRefresh() > 0 && !tvQuotaBlocked && tvStationFrame && tvStationFrame.dataset.mwrsLoaded !== '1') tvSelectStation(tvCurrentStationKey || 'france24');
+    // Aucune chaîne ne démarre toute seule : on ouvre d'abord la galerie plein écran, rangée par rubriques.
+    tvGalleryShow();
   }
 
   // ---- Chaînes gratuites hors YouTube (catalogue IPTV-org) : mélangées à la liste principale, lecture limitée à 480p ----
@@ -4003,7 +4029,57 @@ function renderResume() {
     $('tvFavoritesToggle')?.classList.toggle('on',tvOnlyFavorites);
     $('tvFavoritesToggle')?.setAttribute('aria-pressed',String(tvOnlyFavorites));
     $('tvBottomFav')?.classList.toggle('on',tvOnlyFavorites);
+    if($('tvGallery')&&!$('tvGallery').hidden)tvGalleryRender();
   }
+  // Galerie plein écran : toutes les chaînes, rangées par rubriques. Rien ne se lance tant qu'on n'a pas choisi.
+  const TV_RUB_ORDRE = ['Sport', 'Congo', 'Francophone', 'English', 'Swahili'];
+  const TV_RUB_LABEL = { Sport: '⚽ Sport', Congo: '🇨🇩 RDC', Francophone: '🇫🇷 Francophone', English: '🌐 English', Swahili: '🇰🇪 Swahili' };
+  const tvRubrique = (st) => { const c = String(st.category || 'Autres'); return c === 'Francophones' ? 'Francophone' : c; };
+  const tvRubLabel = (r) => TV_RUB_LABEL[r] || r;
+  let tvGalRub = 'all';
+  function tvGalleryRender() {
+    const body = $('tvGalBody'), chips = $('tvGalChips'); if (!body || !chips) return;
+    const q = ($('tvGalSearch')?.value || '').trim().toLocaleLowerCase();
+    const all = Object.entries(tvStations).filter(([k, st]) => !q || (String(st.name || '') + ' ' + String(st.language || '') + ' ' + tvRubrique(st)).toLocaleLowerCase().includes(q));
+    const groups = new Map();
+    for (const e of all) { const r = tvRubrique(e[1]); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(e); }
+    const rubs = [...groups.keys()].sort((a, b) => { const ia = TV_RUB_ORDRE.indexOf(a), ib = TV_RUB_ORDRE.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
+    const favs = all.filter(([k]) => tvFavorites.includes(k));
+    if (tvGalRub !== 'all' && tvGalRub !== '__fav' && !groups.has(tvGalRub) && !q) tvGalRub = 'all';
+    chips.replaceChildren();
+    const chip = (id, label) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.className = tvGalRub === id ? 'on' : ''; b.addEventListener('click', () => { tvGalRub = id; tvGalleryRender(); const bd = $('tvGalBody'); if (bd) bd.scrollTop = 0; }); chips.appendChild(b); };
+    chip('all', 'Tout (' + all.length + ')'); chip('__fav', '⭐ Favoris (' + favs.length + ')');
+    rubs.forEach(r => chip(r, tvRubLabel(r) + ' (' + groups.get(r).length + ')'));
+    const card = ([key, st]) => {
+      const rub = tvRubrique(st), b = document.createElement('div'); b.setAttribute('role', 'button'); b.tabIndex = 0; b.className = 'tg-card' + (key === tvCurrentStationKey && tvStationFrame && tvStationFrame.dataset.mwrsLoaded === '1' ? ' active' : ''); b.dataset.key = key;
+      const flag = document.createElement('span'); flag.className = 'tg-flag'; flag.textContent = (st.hls && tvFlag(st.language)) || (rub === 'Congo' ? '🇨🇩' : rub === 'Sport' ? '⚽' : rub === 'Swahili' ? '🇰🇪' : rub === 'English' ? '🌐' : rub === 'Francophone' ? '🇫🇷' : '📺');
+      const div = document.createElement('div'), nm = document.createElement('div'); nm.className = 'tg-name'; nm.innerHTML = st.name; const sub = document.createElement('div'); sub.className = 'tg-sub'; sub.textContent = tvRubLabel(rub).replace(/^\S+\s/, '') + (st.language && st.hls ? ' · ' + st.language : '');
+      div.append(nm, sub);
+      const fav = document.createElement('button'); fav.type = 'button'; fav.className = 'tg-fav' + (tvFavorites.includes(key) ? ' on' : ''); fav.textContent = tvFavorites.includes(key) ? '★' : '☆'; fav.title = 'Favori'; fav.dataset.fav = key;
+      b.append(flag, div, fav); return b;
+    };
+    body.replaceChildren();
+    const section = (title, entries) => { const sec = document.createElement('section'); sec.className = 'tg-sec'; const h = document.createElement('h3'); h.append(title); const sm = document.createElement('small'); sm.textContent = entries.length + ' chaînes'; h.appendChild(sm); const g = document.createElement('div'); g.className = 'tg-grid'; entries.forEach(e => g.appendChild(card(e))); sec.append(h, g); body.appendChild(sec); };
+    if (tvGalRub === '__fav') { if (favs.length) section('⭐ Favoris', favs); }
+    else if (tvGalRub === 'all') rubs.forEach(r => section(tvRubLabel(r), groups.get(r)));
+    else if (groups.has(tvGalRub)) section(tvRubLabel(tvGalRub), groups.get(tvGalRub));
+    if (!body.children.length) { const m = document.createElement('div'); m.className = 'tg-empty'; m.textContent = tvGalRub === '__fav' ? 'Aucun favori : touchez ☆ sur une chaîne pour l’ajouter.' : 'Aucune chaîne trouvée.'; body.appendChild(m); }
+    const close = $('tvGalClose'); if (close) close.hidden = !(tvStationFrame && tvStationFrame.dataset.mwrsLoaded === '1');
+  }
+  function tvGalleryShow() { const g = $('tvGallery'); if (!g) return; g.hidden = false; tvGalleryRender(); }
+  function tvGalleryHide() { const g = $('tvGallery'); if (g) g.hidden = true; }
+  $('tvGalBody')?.addEventListener('click', (e) => {
+    const fav = e.target.closest('[data-fav]');
+    if (fav) { e.stopPropagation(); const key = fav.dataset.fav; tvFavorites = tvFavorites.includes(key) ? tvFavorites.filter(x => x !== key) : [...tvFavorites, key]; try { localStorage.setItem(tvFavKey, JSON.stringify(tvFavorites)); } catch (er) {} tvFilterList(); return; }
+    const c = e.target.closest('.tg-card'); if (c) { tvGalleryHide(); tvSelectStation(c.dataset.key); }
+  });
+  $('tvGalBody')?.addEventListener('keydown', (e) => { const c = e.target.closest('.tg-card'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tvGalleryHide(); tvSelectStation(c.dataset.key); } });
+  $('tvGalSearch')?.addEventListener('input', tvGalleryRender);
+  $('tvGalSearch')?.addEventListener('keydown', (e) => e.stopPropagation());
+  $('tvGalBtn')?.addEventListener('click', tvGalleryShow);
+  $('tvGalClose')?.addEventListener('click', tvGalleryHide);
+  $('tvGalMatchs')?.addEventListener('click', () => { tvGalleryHide(); $('matchsTab')?.click(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('tvGallery') && !$('tvGallery').hidden && tvStationFrame && tvStationFrame.dataset.mwrsLoaded === '1') { tvGalleryHide(); } });
   $('tvPrevStation')?.addEventListener('click',()=>tvNavigateStation(-1));
   $('tvNextStation')?.addEventListener('click',()=>tvNavigateStation(1));
   $('tvStations')?.addEventListener('keydown',e=>{const card=e.target.closest('[data-tv-station]');if(card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tvSelectStation(card.dataset.tvStation)}});
