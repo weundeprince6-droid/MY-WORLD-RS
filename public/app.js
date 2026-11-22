@@ -551,6 +551,7 @@ async function restaurerSessionGoogle(user) {
   }
   try {
     await demanderPin(user);
+    majLienAbonnes(user);
     if (UID_SESSION_CHARGEE.has(user.uid)) {
       afficherSession(true, user.displayName || user.email);
       return;
@@ -583,6 +584,12 @@ async function restaurerSessionGoogle(user) {
   }
 }
 
+// Lien vers la gestion des abonnés Lecteur Pro : visible uniquement pour l'administrateur
+const EMAIL_ADMIN_LECTEUR = "weundeprince6@gmail.com";
+function majLienAbonnes(user) {
+  const a = document.getElementById("navAbonnes");
+  if (a) a.hidden = !(user && String(user.email || "").toLowerCase() === EMAIL_ADMIN_LECTEUR);
+}
 const libelleConnexion = () => fb?.auth.currentUser && emailAutorise(fb.auth.currentUser) && reglages.googleClientId ? "Reprendre ma session Google" : "Se connecter avec Google";
 
 // Votre identité reste connue du navigateur ; seul l'accès Gmail/Agenda (1 h) doit être renouvelé.
