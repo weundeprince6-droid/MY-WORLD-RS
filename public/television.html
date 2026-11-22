@@ -279,6 +279,7 @@ body.tv-fullscreen #viewer #tvPane{position:absolute;inset:0;width:100%;height:1
 #tvPane .tv-side-title{display:flex;align-items:center;gap:12px;color:#f5bd43;font-size:22px;padding:3px 5px}
 #tvPane .tv-side-title span{font-size:27px}
 #tvPane #tvSearch{width:100%;padding:12px 13px;border-radius:10px;background:#111927;border:1px solid #354258;color:#fff;font-size:14px}
+#tvPane .tv-matchs-btn{width:100%;padding:11px 10px;margin:0 0 9px;background:linear-gradient(135deg,#1f9d63,#177a4d);color:#fff;border:0;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer}#tvPane .tv-matchs-btn:hover{filter:brightness(1.1)}
 #tvPane .tv-side-filters{display:flex;gap:9px}
 #tvPane .tv-side-filters select,#tvPane .tv-side-filters button{flex:1;min-width:0;padding:10px 9px;background:#141e2d;color:#f4f6fb;border:1px solid #354258;border-radius:10px;font-size:12px}
 #tvPane .tv-side-filters button{flex:0 0 112px}
@@ -1334,7 +1335,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <button type="button" id="spotifyTab">♫ Spotify</button>
         <button type="button" id="tvTab">📺 TV</button>
         <button type="button" id="radioTab">📻 RADIO</button>
-        <button type="button" id="matchsTab">⚽ Matchs en direct</button>
         <button type="button" id="fifaTab">🏆 FIFA+</button>
         <button type="button" id="profileTab">👤 Profil</button>
         <button type="button" id="aboTab">🎟 Mon compte abonné</button>
@@ -1486,6 +1486,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <div class="tv-shell">
         <aside class="tv-sidebar">
           <div class="tv-side-title"><span>📺</span><strong>Chaînes TV</strong></div>
+          <button type="button" id="matchsTab" class="tv-matchs-btn">⚽ Matchs en direct</button>
           <input id="tvSearch" type="search" placeholder="Rechercher une chaîne..." aria-label="Rechercher une chaîne">
           <div class="tv-side-filters">
             <select id="tvCategoryFilter" aria-label="Filtrer les chaînes"><option value="all">Toutes les chaînes</option><option value="Francophone">Francophones</option><option value="English">English</option><option value="Sport">Sport</option><option value="Congo">🇨🇩 RDC</option><option value="Swahili">🇰🇪 Swahili</option><option value="Actualités">Actualités</option><option value="Films & séries">Films &amp; séries</option><option value="Divertissement">Divertissement</option><option value="Documentaires & culture">Documentaires &amp; culture</option><option value="Enfants">Enfants</option><option value="Musique">Musique</option><option value="Météo">Météo</option><option value="Afrique">Afrique</option></select>
@@ -1543,7 +1544,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         </div>
       </section>
       <section id="matchsPane" class="vue-liste" hidden>
-        <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsBack" type="button">← Mes fichiers</button><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button></div>
+        <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsToTv" type="button">📺 Retour à la TV</button><button id="matchsBack" type="button">← Mes fichiers</button><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button></div>
         <p class="matchs-help" id="matchsHelp">Choisissez un match : seule la vidéo s’affiche, sans le site autour, et vous pouvez la mettre en plein écran. Les heures sont celles du site Kooralive. Si un match ne démarre pas, essayez un autre serveur ou « Site complet ».</p>
         <div id="matchsGrid" aria-live="polite"></div>
         <div id="matchsPlayer">
@@ -4262,6 +4263,7 @@ function renderResume() {
    if (!tvDriveActive && mesFilmsPane.hidden && youtubePane.hidden) $('playlist').hidden = false;
  }
  matchsTab?.addEventListener('click', matchsShow);
+ $('matchsToTv')?.addEventListener('click', () => { tvShow(); });
  $('matchsBack')?.addEventListener('click', () => {
    matchsHide(); $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
    filter = 'all'; renderList(); setMode(current < 0 ? 'empty' : items[current].type);
