@@ -4043,7 +4043,7 @@ function renderResume() {
  function matchsDemarrerSynchro() {
    clearInterval(matchsRefreshTimer);
    matchsRefreshTimer = setInterval(() => {
-     if (matchsActive && matchsJour === 'today' && document.visibilityState === 'visible') matchsCharger();
+     if (matchsActive && matchsJour === 'today' && document.visibilityState === 'visible' && aboLire()) matchsCharger();
    }, 30000);
  }
  function matchsArreterSynchro() { clearInterval(matchsRefreshTimer); matchsRefreshTimer = null; }
@@ -4067,12 +4067,12 @@ function renderResume() {
    return j;
  }
  function matchsFormulaireConnexion(message) {
-   const box = matchsEl('div', 'mempty', ''); box.style.cssText = 'max-width:380px;margin:20px auto;display:grid;gap:10px;text-align:left';
+   const box = matchsEl('div', 'mempty', ''); box.id = 'aboForm'; box.style.cssText = 'max-width:380px;margin:20px auto;display:grid;gap:10px;text-align:left';
    const t = matchsEl('strong', '', '🔒 Matchs en direct réservés aux abonnés Premium'); const h = matchsEl('div', '', 'Entrez l’identifiant et le mot de passe que l’administrateur vous a donnés après votre paiement.'); h.style.cssText = 'font-size:13px;opacity:.85';
    const u = document.createElement('input'); u.placeholder = 'Identifiant (ABO-XXXXX)'; u.autocomplete = 'username'; u.autocapitalize = 'characters';
    const pw = document.createElement('input'); pw.type = 'password'; pw.placeholder = 'Mot de passe (XXXX-XXXX-XXXX)'; pw.autocomplete = 'current-password';
    [u, pw].forEach(i => { i.style.cssText = 'padding:11px;border-radius:9px;border:1px solid var(--line,#444);background:#0e171e;color:#fff;font:700 15px ui-monospace,monospace'; });
-   const b = matchsEl('button', '', 'Me connecter'); b.type = 'button'; const m = matchsEl('div', '', message || ''); m.style.cssText = 'color:#ffb4b4;font-size:13px;min-height:1em';
+   const b = matchsEl('button', '', 'Me connecter'); b.type = 'button'; const m = matchsEl('div', '', message || ''); m.id = 'aboFormMsg'; m.style.cssText = 'color:#ffb4b4;font-size:13px;min-height:1em';
    const go = async () => { b.disabled = true; m.textContent = ''; try {
      const r = await fetch(LICENCES_API + 'lecteurProSubscriberLogin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u.value, password: pw.value }) }); const j = await r.json().catch(() => ({}));
      if (!r.ok) throw new Error(j.error || 'Connexion impossible'); aboEcrire({ token: j.token, username: j.username, name: j.name }); matchsCharger();
@@ -4081,7 +4081,20 @@ function renderResume() {
    const l = matchsEl('a', '', 'Voir les offres'); l.href = 'lecteur-pro-offres.html'; l.target = '_blank'; l.style.cssText = 'font-size:13px';
    box.append(t, h, u, pw, b, m, l); return box;
  }
- function matchsAfficherConnexion(message) { matchsListeData = []; $('matchsGrid').replaceChildren(matchsFormulaireConnexion(message)); }
+ function matchsAfficherConnexion(message) {
+   matchsListeData = [];
+   const f = $('aboForm'); // formulaire déjà affiché : on ne le reconstruit pas (sinon ce que l'abonné tape serait effacé)
+   if (f && f.isConnected) { if (message) { const m = $('aboFormMsg'); if (m) m.textContent = message; } return; }
+   $('matchsGrid').replaceChildren(matchsFormulaireConnexion(message));
+ }
+ function matchsBarreCompte() {
+   const a = aboLire(), h = document.querySelector('#matchsPane .matchs-head'); if (!h) return;
+   let c = $('aboChip'); if (!c) { c = matchsEl('span', '', ''); c.id = 'aboChip'; c.style.cssText = 'font-size:12px;opacity:.9;display:inline-flex;gap:6px;align-items:center'; h.insertBefore(c, $('matchsRefresh')); }
+   c.replaceChildren(); if (!a) return;
+   c.append('🎟 ' + (a.username || 'Abonné'));
+   const o = matchsEl('button', '', 'Se déconnecter'); o.type = 'button'; o.addEventListener('click', async () => { try { await fetch(LICENCES_API + 'lecteurProSubscriberLogout', { method: 'POST', headers: { Authorization: 'Bearer ' + a.token } }); } catch (e) {} aboEcrire(null); matchsBarreCompte(); matchsCharger(); });
+   c.append(o);
+ }
  const matchsFrame = $('matchsFrame'), mpFrame = $('matchsPlayerFrame'), mpBar = $('matchsBar');
  let matchsJour = 'today', matchsCourant = null, matchsInfo = null, matchsBarTimer = 0, matchsListeData = [];
  const matchsEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -4168,10 +4181,12 @@ function renderResume() {
  let matchsLoadSeq = 0;
  async function matchsCharger() {
    const seq = ++matchsLoadSeq, g = $('matchsGrid');
-   if (!matchsListeData.length) g.replaceChildren(matchsEl('div', 'mempty', 'Synchronisation des matchs en cours…'));
+   if (!aboLire()) { matchsBarreCompte(); matchsAfficherConnexion(); return; }
+   if (!matchsListeData.length && !($('aboForm') && $('aboForm').isConnected)) g.replaceChildren(matchsEl('div', 'mempty', 'Synchronisation des matchs en cours…'));
    try {
      const j = await matchsFetch('matches?day=' + matchsJour);
      if (seq !== matchsLoadSeq) return;
+     matchsBarreCompte();
      matchsListeData = Array.isArray(j.matches) ? j.matches : [];
      const directs = matchsListeData.filter(m => m && m.status === 'live');
      g.replaceChildren();
@@ -4180,7 +4195,7 @@ function renderResume() {
      matchsProchainsAfficher();
    } catch (e) {
      if (seq !== matchsLoadSeq) return;
-     if (e.login) { matchsAfficherConnexion(aboLire() ? '' : (e.message && !/requise/.test(e.message) ? e.message : '')); return; }
+     if (e.login) { matchsBarreCompte(); matchsAfficherConnexion(aboLire() ? '' : (e.message && !/requise/.test(e.message) ? e.message : '')); return; }
      if (e.premium) { g.replaceChildren(matchsEl('div', 'mempty', e.message)); return; }
      const d = matchsEl('div', 'mempty', 'Impossible de synchroniser les directs (' + (e.message || 'erreur') + '). Vérifiez votre connexion, ou utilisez « Site complet ».');
      g.replaceChildren(d);
