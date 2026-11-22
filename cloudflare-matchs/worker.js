@@ -100,12 +100,33 @@ async function cached(request, ttl, produce) {
   return res;
 }
 
+// Les matchs en direct sont réservés aux abonnés Premium (identifiant + mot de passe).
+// Le jeton est vérifié auprès du Worker des licences par liaison de service.
+async function premiumOuErreur(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!/^Bearer \S{20,}$/.test(auth)) return reply({ error: "Connexion requise : entrez votre identifiant d'abonné.", code: "login" }, 401);
+  if (!env.LICENCES) return reply({ error: "Service d'abonnement indisponible.", code: "config" }, 503);
+  let r;
+  try {
+    r = await env.LICENCES.fetch("https://licences/lecteurProGetEntitlement", { method: "POST", headers: { Authorization: auth, "Content-Type": "application/json" }, body: "{}" });
+  } catch (e) { return reply({ error: "Vérification de l'abonnement impossible. Réessayez." }, 503); }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) return reply({ error: j.error || "Session expirée. Reconnectez-vous.", code: "login" }, 401);
+  if (!r.ok) return reply({ error: "Vérification de l'abonnement impossible. Réessayez." }, 503);
+  if (!j.active) return reply({ error: "Abonnement Premium expiré ou inactif. Contactez l'administrateur pour renouveler.", code: "premium" }, 403);
+  return null;
+}
+
 export default {
-  async fetch(request) {
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" } });
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization" } });
     if (request.method !== "GET") return reply({ error: "Méthode non autorisée." }, 405);
     const url = new URL(request.url), route = url.pathname.replace(/^\/+|\/+$/g, "");
     try {
+      if (route === "matches" || route === "player") {
+        const refus = await premiumOuErreur(request, env);
+        if (refus) return refus;
+      }
       if (route === "matches") {
         const day = DAYS[url.searchParams.get("day") || "today"];
         if (!day) return reply({ error: "Jour invalide." }, 400);

@@ -4053,6 +4053,33 @@ function renderResume() {
  }
  // Zone « Matchs en direct » : liste de matchs (lue sur Kooralive), puis lecteur vidéo seul, sans le site autour
  const MATCHS_API = 'https://lecteur-pro-matchs.weundeprince6.workers.dev/';
+ // Connexion abonné (identifiant + mot de passe créés par l'administrateur)
+ const LICENCES_API = 'https://lecteur-pro-licences.weundeprince6.workers.dev/', ABO_KEY = 'lecteurProAbonne';
+ const aboLire = () => { try { return JSON.parse(localStorage.getItem(ABO_KEY) || 'null'); } catch (e) { return null; } };
+ const aboEcrire = (v) => { try { v ? localStorage.setItem(ABO_KEY, JSON.stringify(v)) : localStorage.removeItem(ABO_KEY); } catch (e) {} };
+ async function matchsFetch(path) {
+   const a = aboLire(); if (!a || !a.token) { const e = new Error('Connexion requise : entrez votre identifiant d’abonné.'); e.login = true; throw e; }
+   const r = await fetch(MATCHS_API + path, { cache: 'no-store', headers: { Authorization: 'Bearer ' + a.token } }); const j = await r.json().catch(() => ({}));
+   if (r.status === 401) { aboEcrire(null); const e = new Error(j.error || 'Session expirée. Reconnectez-vous.'); e.login = true; throw e; }
+   if (!r.ok) { const e = new Error(j.error || 'Service indisponible'); e.premium = j.code === 'premium'; throw e; }
+   return j;
+ }
+ function matchsFormulaireConnexion(message) {
+   const box = matchsEl('div', 'mempty', ''); box.style.cssText = 'max-width:380px;margin:20px auto;display:grid;gap:10px;text-align:left';
+   const t = matchsEl('strong', '', '🔒 Matchs en direct réservés aux abonnés Premium'); const h = matchsEl('div', '', 'Entrez l’identifiant et le mot de passe que l’administrateur vous a donnés après votre paiement.'); h.style.cssText = 'font-size:13px;opacity:.85';
+   const u = document.createElement('input'); u.placeholder = 'Identifiant (ABO-XXXXX)'; u.autocomplete = 'username'; u.autocapitalize = 'characters';
+   const pw = document.createElement('input'); pw.type = 'password'; pw.placeholder = 'Mot de passe (XXXX-XXXX-XXXX)'; pw.autocomplete = 'current-password';
+   [u, pw].forEach(i => { i.style.cssText = 'padding:11px;border-radius:9px;border:1px solid var(--line,#444);background:#0e171e;color:#fff;font:700 15px ui-monospace,monospace'; });
+   const b = matchsEl('button', '', 'Me connecter'); b.type = 'button'; const m = matchsEl('div', '', message || ''); m.style.cssText = 'color:#ffb4b4;font-size:13px;min-height:1em';
+   const go = async () => { b.disabled = true; m.textContent = ''; try {
+     const r = await fetch(LICENCES_API + 'lecteurProSubscriberLogin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u.value, password: pw.value }) }); const j = await r.json().catch(() => ({}));
+     if (!r.ok) throw new Error(j.error || 'Connexion impossible'); aboEcrire({ token: j.token, username: j.username, name: j.name }); matchsCharger();
+   } catch (e) { m.textContent = e.message || 'Connexion impossible'; b.disabled = false; } };
+   b.addEventListener('click', go); pw.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
+   const l = matchsEl('a', '', 'Voir les offres'); l.href = 'lecteur-pro-offres.html'; l.target = '_blank'; l.style.cssText = 'font-size:13px';
+   box.append(t, h, u, pw, b, m, l); return box;
+ }
+ function matchsAfficherConnexion(message) { matchsListeData = []; $('matchsGrid').replaceChildren(matchsFormulaireConnexion(message)); }
  const matchsFrame = $('matchsFrame'), mpFrame = $('matchsPlayerFrame'), mpBar = $('matchsBar');
  let matchsJour = 'today', matchsCourant = null, matchsInfo = null, matchsBarTimer = 0, matchsListeData = [];
  const matchsEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -4141,9 +4168,8 @@ function renderResume() {
    const seq = ++matchsLoadSeq, g = $('matchsGrid');
    if (!matchsListeData.length) g.replaceChildren(matchsEl('div', 'mempty', 'Synchronisation des matchs en cours…'));
    try {
-     const r = await fetch(MATCHS_API + 'matches?day=' + matchsJour, { cache: 'no-store' }); const j = await r.json();
+     const j = await matchsFetch('matches?day=' + matchsJour);
      if (seq !== matchsLoadSeq) return;
-     if (!r.ok) throw new Error(j.error || 'Service indisponible');
      matchsListeData = Array.isArray(j.matches) ? j.matches : [];
      const directs = matchsListeData.filter(m => m && m.status === 'live');
      g.replaceChildren();
@@ -4152,6 +4178,8 @@ function renderResume() {
      matchsProchainsAfficher();
    } catch (e) {
      if (seq !== matchsLoadSeq) return;
+     if (e.login) { matchsAfficherConnexion(aboLire() ? '' : (e.message && !/requise/.test(e.message) ? e.message : '')); return; }
+     if (e.premium) { g.replaceChildren(matchsEl('div', 'mempty', e.message)); return; }
      const d = matchsEl('div', 'mempty', 'Impossible de synchroniser les directs (' + (e.message || 'erreur') + '). Vérifiez votre connexion, ou utilisez « Site complet ».');
      g.replaceChildren(d);
    }
@@ -4193,8 +4221,7 @@ function renderResume() {
    $('mpServers').replaceChildren();
    const msg = $('matchsMsg'); msg.textContent = 'Ouverture du lecteur…'; msg.hidden = false; matchsMontrerBarre(4500);
    try {
-     const r = await fetch(MATCHS_API + 'player?u=' + encodeURIComponent(m.link)); const j = await r.json();
-     if (!r.ok) throw new Error(j.error || 'Lecteur indisponible');
+     const j = await matchsFetch('player?u=' + encodeURIComponent(m.link));
      matchsInfo = j; const box = $('mpServers');
      j.servers.forEach(s => { const b = matchsEl('button', '', 'Serveur ' + s.n); b.type = 'button'; b.dataset.n = s.n; b.title = s.label || ''; b.addEventListener('click', () => matchsServeur(s.n)); box.appendChild(b); });
      matchsServeur(0);
@@ -4208,7 +4235,7 @@ function renderResume() {
    matchsJour = b.dataset.day; $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.toggle('on', x === b)); matchsListeData = []; matchsCharger();
  }));
  $('matchsRefresh')?.addEventListener('click', matchsCharger);
- $('matchsSite')?.addEventListener('click', () => { matchsVue('site'); matchsFrame.src = 'https://kooralive.la/'; });
+ $('matchsSite')?.addEventListener('click', () => { if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour utiliser le site complet.'); return; } matchsVue('site'); matchsFrame.src = 'https://kooralive.la/'; });
  $('matchsList')?.addEventListener('click', () => { matchsQuitterPE(); matchsMontrerListe(); });
  $('matchsFS')?.addEventListener('click', () => { if (document.fullscreenElement === matchsPane) matchsQuitterPE(); else matchsPleinEcran(); });
  function matchsHide() {
