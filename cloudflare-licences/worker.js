@@ -96,6 +96,7 @@ const saveLicense = (env, id, x) => env.LICENSES.put("lic:" + id, JSON.stringify
 // ---- Comptes abonnés (identifiant + mot de passe créés par l'administrateur, sans licence) ----
 const ALPHA = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // 32 signes, sans 0/O/1/I pour éviter les confusions à la lecture
 const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => ALPHA[x % 32]).join("");
+const newTransaction = () => { const d = new Date(); return "TRX-" + d.toISOString().slice(2, 10).replace(/-/g, "") + "-" + rnd(6); }; // numéro de transaction automatique, ex. TRX-261122-K7M2QX
 const newUsername = () => "ABO-" + rnd(5);
 const newPassword = () => rnd(4) + "-" + rnd(4) + "-" + rnd(4); // 60 bits au hasard : un simple hachage salé suffit (pas de mot de passe choisi par un humain)
 const cleanUser = (v) => String(v || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
@@ -305,15 +306,16 @@ const routes = {
     const plan = String(body.plan || ""), note = String(body.paymentReference || "").trim().slice(0, 160);
     const name = String(body.name || "").trim().slice(0, 60), phone = String(body.phone || "").replace(/[^0-9+ ]/g, "").slice(0, 20);
     if (!Object.prototype.hasOwnProperty.call(PRICES, plan)) throw new HttpError(400, "Formule invalide.");
-    if (note.length < 4) throw new HttpError(400, "Ajoutez une référence de paiement vérifiée (au moins 4 caractères).");
+    if (note && note.length < 4) throw new HttpError(400, "La référence Mobile Money doit contenir au moins 4 caractères (ou laissez vide).");
+    const transaction = newTransaction(), ref = note ? transaction + " · " + note : transaction;
     let username = newUsername();
     for (let i = 0; i < 5 && await env.LICENSES.get("abo:" + username); i++) username = newUsername();
     if (await env.LICENSES.get("abo:" + username)) throw new HttpError(500, "Réessayez.");
     const password = newPassword(), salt = hex(16), p = PRICES[plan], d = planDates(plan, null), now = Date.now();
     await saveAbo(env, { username, name, phone, plan: d.plan, planLabel: PRICES[d.plan].label, status: "active", expiresAt: d.expiresAt,
       salt, hash: await hashPass(password, salt), sv: 1, createdAt: now, createdBy: admin.uid, lastLoginAt: null,
-      payments: [{ ref: note, plan, amount: p.amount, currency: p.currency, at: now }] });
-    return { ok: true, username, password, plan, planLabel: p.label, expiresAt: iso(d.expiresAt) };
+      payments: [{ ref, plan, amount: p.amount, currency: p.currency, at: now }] });
+    return { ok: true, username, password, transaction, plan, planLabel: p.label, expiresAt: iso(d.expiresAt) };
   },
 
   async lecteurProListSubscribers(request, env) {
@@ -327,14 +329,15 @@ const routes = {
     const body = await readJson(request), username = cleanUser(body.username), plan = String(body.plan || "");
     const note = String(body.paymentReference || "").trim().slice(0, 160);
     if (!Object.prototype.hasOwnProperty.call(PRICES, plan)) throw new HttpError(400, "Formule invalide.");
-    if (note.length < 4) throw new HttpError(400, "Ajoutez une référence de paiement vérifiée (au moins 4 caractères).");
+    if (note && note.length < 4) throw new HttpError(400, "La référence Mobile Money doit contenir au moins 4 caractères (ou laissez vide).");
+    const transaction = newTransaction(), ref = note ? transaction + " · " + note : transaction;
     const x = await env.LICENSES.get("abo:" + username, "json");
     if (!x) throw new HttpError(404, "Abonné introuvable.");
     const d = planDates(plan, x), p = PRICES[plan];
     Object.assign(x, { plan: d.plan, planLabel: PRICES[d.plan].label, expiresAt: d.expiresAt });
-    x.payments = [...(x.payments || []), { ref: note, plan, amount: p.amount, currency: p.currency, at: Date.now() }].slice(-20);
+    x.payments = [...(x.payments || []), { ref, plan, amount: p.amount, currency: p.currency, at: Date.now() }].slice(-20);
     await saveAbo(env, x);
-    return { ok: true, expiresAt: iso(x.expiresAt), planLabel: x.planLabel };
+    return { ok: true, transaction, expiresAt: iso(x.expiresAt), planLabel: x.planLabel };
   },
 
   async lecteurProSetSubscriberStatus(request, env) {
