@@ -6,3 +6,10 @@ account_id = "9202ebde97a78d0ec24797f2296f6d89"
 [[services]]
 binding = "LICENCES"
 service = "lecteur-pro-licences"
+
+# Vérification des scores pour les notifications push (une fois par minute).
+[triggers]
+crons = ["* * * * *"]
+
+# À configurer dans Cloudflare avant déploiement : binding KV nommé PUSH_TOKENS.
+# Le namespace KV doit être créé dans le compte Cloudflare puis lié au Worker.
