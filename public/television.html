@@ -1342,7 +1342,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 }
 
 
-/* WEBS Voir Plus Foot — bibliothèque de clips réels */
+/* WEBS Voir Plus Foot — match en direct et zapping automatique au but */
 #viewer #goalsPane{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;gap:12px;padding:clamp(12px,2vw,22px);overflow:auto;background:var(--bg);color:var(--text)}
 #viewer #goalsPane[hidden]{display:none!important}
 #goalsPane .goals-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;background:var(--panel);border:1px solid var(--border);border-radius:13px}
@@ -1641,7 +1641,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       </section>
       <section id="goalsPane" hidden aria-label="WEBS Voir Plus Foot">
         <header class="goals-head">
-          <div class="goals-brand"><span>⚽</span><div><strong>WEBS VOIR PLUS FOOT</strong><small>Les vrais buts · bibliothèque en boucle</small></div></div>
+          <div class="goals-brand"><span>⚽</span><div><strong>WEBS VOIR PLUS FOOT</strong><small>Match en direct · bascule dès qu’un autre match marque</small></div></div>
           <button id="goalsBack" type="button">← Retour au lecteur</button>
         </header>
         <div class="goals-layout">
@@ -4213,7 +4213,8 @@ function renderResume() {
     finally{goalsLiveBusy=false;}
   }
   async function goalsLivePoll(){
-    if(goalsPane.hidden||!aboLire()||goalsLivePolling)return;
+    if(goalsPane.hidden||goalsLivePolling)return;
+    if(!aboLire()){goalsLiveMessage('Connectez-vous à votre abonnement Premium pour lancer WEBS Voir Plus Foot.');return;}
     goalsLivePolling=true;
     try{
       const result=await matchsFetch('matches?day=today');
