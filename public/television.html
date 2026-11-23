@@ -4515,7 +4515,9 @@ function renderResume() {
    let permission = Notification.permission;
    if (permission !== 'granted') permission = await Notification.requestPermission();
    if (permission !== 'granted') throw new Error('Autorisation des notifications refusée. Autorisez-les dans les réglages du navigateur.');
-   const registration = await navigator.serviceWorker.ready;
+   const pushScope = new URL('push-scope/', location.href).pathname;
+   const registration = await navigator.serviceWorker.register(new URL('lecteur-push-sw.js', location.href), { scope:pushScope });
+   await registration.update();
    const sdk = await pushSdk();
    const token = await sdk.getToken(sdk.messaging, { vapidKey:PUSH_VAPID_KEY, serviceWorkerRegistration:registration });
    if (!token) throw new Error('Firebase n’a pas pu inscrire cet appareil.');
