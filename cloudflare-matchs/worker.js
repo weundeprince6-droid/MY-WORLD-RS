@@ -4,12 +4,25 @@
 // Sources de matchs : la première (Kooralive) est prioritaire ; les suivantes ajoutent les matchs qu'elle n'a pas.
 // Pour ajouter un site de la même famille : une ligne ici + son nom d'hôte dans PAGE_HOSTS.
 const SOURCES = [
+  // Sources historiques
   { id: "kooralive", site: "https://kooralive.la/", tz: "Asia/Riyadh" },
   { id: "live-sport-tv", site: "https://live-sport-tv.net/", tz: "Asia/Riyadh" },
-  { id: "live24sport", site: "https://live24sport.net/", tz: "Africa/Cairo" } // heures du Caire
+  { id: "live24sport", site: "https://live24sport.net/", tz: "Africa/Cairo" },
+  // Sources ajoutées pour enrichir automatiquement la liste des matchs
+  { id: "koooraarabia", site: "https://koooraarabia.com/", tz: "Asia/Riyadh" },
+  { id: "koora-click", site: "https://koora.click/", tz: "Africa/Cairo" },
+  { id: "footballmatch", site: "https://footballmatch.net/", tz: "Asia/Riyadh" },
+  { id: "kooralive-win", site: "https://kooralive.win/", tz: "Asia/Riyadh" },
+  { id: "alwadkoora", site: "https://alwadkoora.com/", tz: "Africa/Cairo" },
+  { id: "kooranet", site: "https://kooranet.net/", tz: "Africa/Cairo" },
+  { id: "go2kora", site: "https://go2kora.com/", tz: "Africa/Cairo" },
+  { id: "koram", site: "https://koram.homes/", tz: "Asia/Riyadh" },
+  { id: "benacer-tv-kora", site: "https://benacer-tv-kora.live/", tz: "Asia/Riyadh" },
+  { id: "koraylive", site: "https://koraylive.co/", tz: "Asia/Riyadh" },
+  { id: "match-today", site: "https://match-today.com/", tz: "Asia/Riyadh" }
 ];
 const DAYS = { yesterday: "matches-yesterday", today: "matches-today", tomorrow: "matches-tomorrow" };
-const PAGE_HOSTS = /(^|\.)(pinkshooters\.com|kooralive\.la|live-sport-tv\.net|mkooraa\.com|kooooraah1\.com|tvkoraa\.com|shootinggames1\.com|pandab-hd\.com)$/i;
+const PAGE_HOSTS = /(^|\.)(pinkshooters\.com|kooralive\.la|live-sport-tv\.net|mkooraa\.com|kooooraah1\.com|tvkoraa\.com|shootinggames1\.com|pandab-hd\.com|koooraarabia\.com|koora\.click|footballmatch\.net|kooralive\.win|alwadkoora\.com|kooranet\.net|go2kora\.com|koram\.homes|benacer-tv-kora\.live|koraylive\.co|match-today\.com)$/i;
 
 const HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
