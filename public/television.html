@@ -1388,16 +1388,21 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #goalsPane .goals-layout{display:block;position:absolute;inset:0;min-height:0}
 #goalsPane .goals-screen{position:absolute;inset:0;display:block;padding:0;border:0;border-radius:0;background:#000}
 #goalsPane .goals-live{position:absolute;z-index:5;top:76px;left:18px;padding:7px 10px;border-radius:7px;background:rgba(0,0,0,.62)}
-#goalsPane .goals-scoreboard{position:absolute;z-index:8;top:76px;left:16px;right:16px;display:flex;gap:8px;overflow-x:auto;padding:7px;background:rgba(8,12,16,.78);border:1px solid rgba(255,255,255,.16);border-radius:10px;backdrop-filter:blur(9px);scrollbar-width:thin}
-#goalsPane .goals-score-card{flex:0 0 auto;min-width:150px;display:flex;align-items:center;justify-content:center;gap:7px;padding:6px 9px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.13);border-radius:8px;color:#fff;cursor:pointer}
-#goalsPane .goals-score-team{display:flex;align-items:center;gap:4px;max-width:86px;min-width:0;font-size:10px;font-weight:800}
-#goalsPane .goals-score-team img{width:21px;height:21px;object-fit:contain;flex:0 0 auto}
-#goalsPane .goals-score-team span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#goalsPane .goals-score-value{font-size:14px;font-weight:900;white-space:nowrap}
-#goalsPane .goals-score-live{display:block;font-size:8px;color:#ff7777;text-align:center;font-weight:900;letter-spacing:.4px}
-#goalsPane .goals-score-empty{padding:5px 10px;color:#fff;font-size:11px;white-space:nowrap}
-#goalsPane .goals-live{top:132px}
-@media(max-width:700px){#goalsPane .goals-scoreboard{top:67px;left:7px;right:7px;padding:5px;gap:5px}#goalsPane .goals-score-card{min-width:132px;padding:5px 6px;gap:5px}#goalsPane .goals-score-team{max-width:72px;font-size:9px}#goalsPane .goals-score-team img{width:18px;height:18px}#goalsPane .goals-score-value{font-size:12px}#goalsPane .goals-live{top:120px}}
+#sidebar #goalsScoreboard{display:none;flex:1 1 auto;min-height:0;margin:8px 9px;padding:9px;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text);overflow:hidden;flex-direction:column;gap:8px}
+body[data-mode="goals"] #sidebar #goalsScoreboard:not([hidden]){display:flex}
+body[data-mode="goals"] #sidebar #playlist{display:none!important}
+#goalsScoreboard[hidden]{display:none!important}
+#goalsScoreboard .goals-score-title{font-size:11px;font-weight:900;letter-spacing:.5px;color:var(--accent2);padding-bottom:7px;border-bottom:1px solid var(--border)}
+#goalsScoreboard .goals-score-list{display:flex;flex:1;min-height:0;flex-direction:column;gap:6px;overflow-y:auto;overflow-x:hidden;padding:1px 2px 5px}
+#goalsScoreboard .goals-score-card{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:5px;padding:8px 6px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);cursor:pointer}
+#goalsScoreboard .goals-score-team{display:flex;align-items:center;gap:5px;min-width:0;font-size:10px;font-weight:800}
+#goalsScoreboard .goals-score-team:last-child{justify-content:flex-end}
+#goalsScoreboard .goals-score-team img{width:24px;height:24px;object-fit:contain;flex:0 0 auto}
+#goalsScoreboard .goals-score-team span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#goalsScoreboard .goals-score-value{font-size:13px;font-weight:900;white-space:nowrap}
+#goalsScoreboard .goals-score-live{display:block;font-size:8px;color:#e05252;text-align:center;font-weight:900;letter-spacing:.3px}
+#goalsScoreboard .goals-score-empty{padding:10px 5px;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:700px){#sidebar #goalsScoreboard{margin:5px;padding:6px}#goalsScoreboard .goals-score-card{padding:6px 4px;gap:3px}#goalsScoreboard .goals-score-team{font-size:9px;gap:3px}#goalsScoreboard .goals-score-team img{width:20px;height:20px}#goalsScoreboard .goals-score-value{font-size:11px}}
 #goalsPane #goalsPlayerArea{position:absolute;inset:0;display:block;min-height:0;border-radius:0;background:#000}
 #goalsPane #goalsVideo,#goalsPane #goalsYoutube,#goalsPane #goalsLiveFrame{width:100%;height:100%;min-height:0;max-height:none;object-fit:contain}
 #goalsPane #goalsPlayerArea iframe{position:absolute;inset:0;width:100%;height:100%;min-height:0}
@@ -1463,6 +1468,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <button type="button" id="aboTab">🎟 Mon compte abonné</button>
         <button type="button" id="settingsTab">⚙️ Paramètres du lecteur</button>
       </div>
+      <section id="goalsScoreboard" class="goals-scoreboard" aria-label="Scores des matchs en direct" hidden><div class="goals-score-title">⚽ MATCHS EN DIRECT</div><div class="goals-score-list"><div class="goals-score-empty">Chargement des scores en direct…</div></div></section>
     <div id="syncBar" hidden></div>
     <ul id="playlist"></ul>
     <section id="mesFilmsPane" hidden style="flex:1;min-height:0;overflow:auto;padding:10px">
@@ -1689,7 +1695,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <div class="goals-layout">
           <section class="goals-screen">
             <div class="goals-live"><span></span> CHAÎNE DE BUTS</div>
-            <div id="goalsScoreboard" class="goals-scoreboard" aria-label="Scores des matchs en direct"><div class="goals-score-empty">Chargement des scores en direct…</div></div>
+            
             <div id="goalsPlayerArea">
               <iframe id="goalsLiveFrame" title="WEBS Voir Plus Foot — match en direct" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>
               <div id="goalsYoutube"></div>
@@ -4240,15 +4246,15 @@ function renderResume() {
   const goalsLiveKey=m=>[m.home||'',m.away||'',m.league||''].join('|').toLowerCase();
   const goalsLiveScore=m=>({h:parseInt(m.homeGoals,10)||0,a:parseInt(m.awayGoals,10)||0,status:m.status});
   function goalsScoreboardRender(live){
-    const box=$('goalsScoreboard');if(!box)return;box.replaceChildren();
-    if(!live.length){box.appendChild(matchsEl('div','goals-score-empty','Aucun score en direct pour le moment'));return;}
+    const box=$('goalsScoreboard');if(!box)return;const list=box.querySelector('.goals-score-list');if(!list)return;list.replaceChildren();
+    if(!live.length){list.appendChild(matchsEl('div','goals-score-empty','Aucun score en direct pour le moment'));return;}
     live.forEach(m=>{
       const card=matchsEl('button','goals-score-card');card.type='button';card.title=(m.home||'')+' '+(m.homeGoals??'0')+' - '+(m.awayGoals??'0')+' '+(m.away||'');
       const team=(name,url)=>{const el=matchsEl('span','goals-score-team');if(url){const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();el.appendChild(img);}el.appendChild(matchsEl('span','',name||'Équipe'));return el;};
       const score=matchsEl('span','goals-score-value',(m.homeGoals??'0')+' - '+(m.awayGoals??'0'));
       const mid=matchsEl('span','','');mid.append(score,matchsEl('small','goals-score-live','● EN DIRECT'));
       card.append(team(matchsNomAnglais(m.home,m.homeLogo),m.homeLogo),mid,team(matchsNomAnglais(m.away,m.awayLogo),m.awayLogo));
-      card.addEventListener('click',()=>goalsLiveOpen(m,'Match choisi dans les scores en direct'));box.appendChild(card);
+      card.addEventListener('click',()=>goalsLiveOpen(m,'Match choisi dans les scores en direct'));list.appendChild(card);
     });
   }
   function goalsLiveMessage(message){const n=$('goalsLiveStatus');if(n)n.textContent=message;}
@@ -4328,6 +4334,7 @@ function renderResume() {
  function goalsNext(){if(goalsQueue.length)goalsPlayAt((goalsIndex+1)%goalsQueue.length);}
  function goalsPrev(){if(goalsQueue.length)goalsPlayAt((goalsIndex-1+goalsQueue.length)%goalsQueue.length);}
  function goalsShow(){
+    $('goalsScoreboard').hidden=false;
    tvHide();radioHide();fifaHide();matchsHide();tvDriveHide();youtubeHide();cacherOngletMesFilms();
    const sp=$('spotifyPane');if(sp)sp.hidden=true;const wp=$('webReaderPane');if(wp)wp.hidden=true;
    goalsQueue=goalsRead();goalsPane.classList.remove('library-open');$('goalsLibraryToggle')?.setAttribute('aria-expanded','false');goalsPane.hidden=false;$('playlist').hidden=true;
@@ -4335,7 +4342,7 @@ function renderResume() {
    setMode('goals');$('nowPlaying').textContent='⚽ WEBS Voir Plus Foot';updatePlayBtn();goalsRenderQueue();goalsLiveStart();
    if(goalsIndex>=0&&goalsQueue[goalsIndex])goalsRenderQueue();
  }
- function goalsHide(){if(!goalsPane)return;goalsLiveStop();goalsPane.hidden=true;if(!tvDriveActive&&mesFilmsPane.hidden&&!matchsActive)$('playlist').hidden=false;}
+ function goalsHide(){if(!goalsPane)return;$('goalsScoreboard').hidden=true;goalsLiveStop();goalsPane.hidden=true;if(!tvDriveActive&&mesFilmsPane.hidden&&!matchsActive)$('playlist').hidden=false;}
  goalsTab?.addEventListener('click',goalsShow);
  $('goalsLibraryToggle')?.addEventListener('click',()=>{const open=goalsPane.classList.toggle('library-open');$('goalsLibraryToggle').setAttribute('aria-expanded',String(open));});
  $('tabs')?.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b!==goalsTab)goalsHide();},true);
