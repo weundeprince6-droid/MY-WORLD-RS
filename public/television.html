@@ -4495,6 +4495,47 @@ function renderResume() {
 
  // ===== Alertes de but + bande défilante du programme (abonnés) =====
  const ALERTE_KEY = 'mwAlertesBut', BANDE_KEY = 'mwBandeMasquee';
+ const PUSH_VAPID_KEY = 'BA63hI1-ncPnOSrI0ZH3DH6HvH4VRdIdsXNRdGx5ZBgdWyzqMdHm6tU_Rk3U-DvQE8_pFj_Q_kMPHxxjJPHr-WA';
+ const PUSH_TOKEN_KEY = 'mwLecteurProPushToken';
+ let pushSdkPromise = null;
+ async function pushSdk() {
+   if (!pushSdkPromise) pushSdkPromise = Promise.all([
+     import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+     import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js')
+   ]).then(([appSdk, msgSdk]) => {
+     const config = { apiKey:'AIzaSyCmTqeg6EByQCns7HpVi9PV0EdVObRR4ck', authDomain:'my-world-rs.firebaseapp.com', projectId:'my-world-rs', storageBucket:'my-world-rs.firebasestorage.app', messagingSenderId:'90992521092', appId:'1:90992521092:web:be60f591a332c114a5f7d1' };
+     const app = appSdk.getApps().length ? appSdk.getApp() : appSdk.initializeApp(config);
+     return { messaging: msgSdk.getMessaging(app), getToken: msgSdk.getToken, deleteToken: msgSdk.deleteToken };
+   });
+   return pushSdkPromise;
+ }
+ async function pushInscrire() {
+   if (!('serviceWorker' in navigator) || !('Notification' in window)) throw new Error('Les notifications ne sont pas prises en charge par ce navigateur.');
+   if (!aboLire()?.token) throw new Error('Connectez-vous à votre abonnement Premium avant d’activer les notifications.');
+   let permission = Notification.permission;
+   if (permission !== 'granted') permission = await Notification.requestPermission();
+   if (permission !== 'granted') throw new Error('Autorisation des notifications refusée. Autorisez-les dans les réglages du navigateur.');
+   const registration = await navigator.serviceWorker.ready;
+   const sdk = await pushSdk();
+   const token = await sdk.getToken(sdk.messaging, { vapidKey:PUSH_VAPID_KEY, serviceWorkerRegistration:registration });
+   if (!token) throw new Error('Firebase n’a pas pu inscrire cet appareil.');
+   const response = await fetch(MATCHS_API + 'push/subscribe', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+aboLire().token }, body:JSON.stringify({ token }) });
+   const result = await response.json().catch(()=>({}));
+   if (!response.ok) throw new Error(result.error || 'Inscription push impossible. Le serveur doit encore être configuré.');
+   try { localStorage.setItem(PUSH_TOKEN_KEY, token); } catch(e) {}
+   return true;
+ }
+ async function pushRetirer() {
+   let token=''; try { token=localStorage.getItem(PUSH_TOKEN_KEY)||''; } catch(e) {}
+   if (!token) return;
+   const account=aboLire();
+   if (account?.token) {
+     try { await fetch(MATCHS_API+'push/unsubscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+account.token},body:JSON.stringify({token})}); } catch(e) {}
+   }
+   try { const sdk=await pushSdk(); await sdk.deleteToken(sdk.messaging); } catch(e) {}
+   try { localStorage.removeItem(PUSH_TOKEN_KEY); } catch(e) {}
+ }
+
  let alerteDonnees = [], alerteBase = null, alerteTimer = 0, bandeDernier = 0, bandeTimer = 0;
  const logoEq = (url, taille, nom) => { // logo seul ; le nom n'apparaît que si le logo manque ou ne charge pas
    const txt = () => { const t = document.createElement('span'); t.textContent = nom || ''; return t; };
@@ -4553,10 +4594,16 @@ function renderResume() {
    } catch (e) { if (e.login) { alerteDonnees = []; bandeRendre(); } }
  }
  function alerteDemarrer() { clearInterval(alerteTimer); alertePoll(); alerteTimer = setInterval(alertePoll, 60000); }
- $('mwAlertBtn')?.addEventListener('click', () => {
+ $('mwAlertBtn')?.addEventListener('click', async () => {
    const on = !alerteActive(); try { localStorage.setItem(ALERTE_KEY, on ? '1' : '0'); } catch (e) {}
-   if (on) { alerteBip(); try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
-   $('mwAlertBtn').textContent = on ? '🔔 Alertes de but : OUI' : '🔕 Alertes de but : NON';
+   const btn=$('mwAlertBtn');
+   if (on) {
+     alerteBip(); btn.textContent='⏳ Activation des notifications…';
+     try { await pushInscrire(); btn.textContent='🔔 Notifications de buts : OUI'; }
+     catch(e) { btn.textContent='🔔 Alertes de but : OUI'; try { matchsToast(e.message); } catch(_) { console.warn(e.message); } }
+   } else {
+     btn.textContent='🔕 Alertes de but : NON'; await pushRetirer();
+   }
  });
  $('mwTickClose')?.addEventListener('click', () => { try { localStorage.setItem(BANDE_KEY, '1'); } catch (e) {} bandeRendre(); });
  window.mwAlertePoll = alertePoll; // utilisé aussi par les tests
