@@ -1355,9 +1355,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .goals-screen{display:flex;flex-direction:column;gap:10px}
 .goals-live{display:flex;align-items:center;gap:8px;color:#ef6868;font-size:10px;font-weight:900;letter-spacing:1.3px}.goals-live span{width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 4px #ef444422}
 #goalsPlayerArea{position:relative;display:grid;place-items:center;flex:1;min-height:220px;background:#000;border-radius:11px;overflow:hidden}
-#goalsVideo,#goalsYoutube{display:none;width:100%;height:100%;min-height:220px;max-height:62vh;border:0;background:#000}
+#goalsVideo,#goalsYoutube,#goalsLiveFrame{display:none;width:100%;height:100%;min-height:220px;max-height:62vh;border:0;background:#000}
 #goalsPlayerArea.youtube #goalsYoutube{display:block}
 #goalsPlayerArea.video #goalsVideo{display:block}
+#goalsPlayerArea.live #goalsLiveFrame{display:block}
+#goalsLiveStatus{font-size:12px;color:var(--muted);padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--panel2)}
 #goalsPlayerArea iframe{width:100%;height:100%;min-height:220px;border:0}
 #goalsEmpty{padding:25px;text-align:center;color:#c7c7d2;max-width:420px}#goalsEmpty>div{font-size:54px}#goalsEmpty strong{display:block;margin:8px 0}#goalsEmpty p{font-size:12px;line-height:1.6;color:#a4a4b5}
 #goalsPlayerArea.video #goalsEmpty,#goalsPlayerArea.youtube #goalsEmpty{display:none}
@@ -1646,11 +1648,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
           <section class="goals-screen">
             <div class="goals-live"><span></span> CHAÎNE DE BUTS</div>
             <div id="goalsPlayerArea">
+              <iframe id="goalsLiveFrame" title="WEBS Voir Plus Foot — match en direct" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>
               <div id="goalsYoutube"></div>
               <video id="goalsVideo" playsinline controls preload="metadata"></video>
               <div id="goalsEmpty"><div>⚽</div><strong>Votre chaîne de buts</strong><p>Ajoutez des liens vers de véritables séquences de buts pour commencer la diffusion en boucle.</p></div>
             </div>
-            <div class="goals-now"><strong id="goalsNowTitle">Aucune vidéo sélectionnée</strong><span id="goalsNowMeta">Les vidéos ajoutées resteront dans cette bibliothèque sur cet appareil.</span></div>
+            <div class="goals-now"><strong id="goalsNowTitle">WEBS attend le premier match en direct</strong><span id="goalsNowMeta">La chaîne suit un match et ne change que lorsqu’un but est marqué dans une autre rencontre.</span></div>
+             <div id="goalsLiveStatus" role="status" aria-live="polite">⏳ Connexion au programme des matchs en direct…</div>
             <div class="goals-controls"><button id="goalsPrev" type="button">⏮ Précédent</button><button id="goalsPlay" class="on" type="button">▶ Lire</button><button id="goalsNext" type="button">Suivant ⏭</button><span id="goalsCount">0 vidéo</span></div>
           </section>
           <aside class="goals-library">
@@ -4189,6 +4193,49 @@ function renderResume() {
  const goalsTab=$('goalsTab'), goalsPane=$('goalsPane'), goalsArea=$('goalsPlayerArea');
  const GOALS_KEY='mwrs_webs_goal_clips_v1';
  let goalsQueue=[], goalsIndex=-1, goalsYoutubePlayer=null, goalsYtReady=null;
+  let goalsLiveTimer=0, goalsLiveCurrentKey='', goalsLiveCurrent=null, goalsLiveSnapshots=null, goalsLiveBusy=false, goalsLivePolling=false;
+  const goalsLiveKey=m=>[m.home||'',m.away||'',m.league||''].join('|').toLowerCase();
+  const goalsLiveScore=m=>({h:parseInt(m.homeGoals,10)||0,a:parseInt(m.awayGoals,10)||0,status:m.status});
+  function goalsLiveMessage(message){const n=$('goalsLiveStatus');if(n)n.textContent=message;}
+  async function goalsLiveOpen(m,why){
+    if(!m||!m.link||goalsLiveBusy)return;
+    goalsLiveBusy=true;
+    try{
+      goalsLiveMessage('⏳ Chargement du match : '+m.home+' – '+m.away+'…');
+      const info=await matchsFetch('player?u='+encodeURIComponent(m.link));
+      $('goalsLiveFrame').src=info.playerUrl;
+      goalsArea.classList.remove('video','youtube');goalsArea.classList.add('live');$('goalsEmpty').hidden=true;
+      goalsLiveCurrent=m;goalsLiveCurrentKey=goalsLiveKey(m);
+      $('goalsNowTitle').textContent=m.home+' – '+m.away;
+      $('goalsNowMeta').textContent='EN DIRECT · '+(m.homeGoals||'0')+' - '+(m.awayGoals||'0')+(m.league?' · '+m.league:'');
+      goalsLiveMessage('🔴 EN DIRECT — '+m.home+' '+(m.homeGoals||'0')+' - '+(m.awayGoals||'0')+' '+m.away+(why?' · '+why:''));
+    }catch(e){goalsLiveMessage('⚠️ Impossible d’ouvrir ce direct : '+(e.message||'source indisponible'));}
+    finally{goalsLiveBusy=false;}
+  }
+  async function goalsLivePoll(){
+    if(goalsPane.hidden||!aboLire()||goalsLivePolling)return;
+    goalsLivePolling=true;
+    try{
+      const result=await matchsFetch('matches?day=today');
+      const live=(Array.isArray(result.matches)?result.matches:[]).filter(m=>m&&m.status==='live'&&m.home&&m.away&&m.link);
+      const snapshot={};live.forEach(m=>snapshot[goalsLiveKey(m)]=goalsLiveScore(m));
+      if(!goalsLiveSnapshots){
+        goalsLiveSnapshots=snapshot;
+        if(!goalsLiveCurrent&&live.length)await goalsLiveOpen(live[0],'Premier match sélectionné automatiquement');
+        else if(!live.length)goalsLiveMessage('Aucun match en direct disponible pour le moment. Recherche automatique en cours…');
+      }else{
+        let event=null;
+        for(const m of live){const key=goalsLiveKey(m),old=goalsLiveSnapshots[key],now=snapshot[key];if(key!==goalsLiveCurrentKey&&old&&old.status==='live'&&(now.h>old.h||now.a>old.a)){event=m;break;}}
+        goalsLiveSnapshots=snapshot;
+        if(event)await goalsLiveOpen(event,'NOUVEAU BUT DÉTECTÉ — bascule automatique');
+        else if(!goalsLiveCurrent&&live.length)await goalsLiveOpen(live[0],'Premier match disponible automatiquement');
+        else if(goalsLiveCurrent){const current=live.find(m=>goalsLiveKey(m)===goalsLiveCurrentKey);if(current){goalsLiveCurrent=current;$('goalsNowMeta').textContent='EN DIRECT · '+(current.homeGoals||'0')+' - '+(current.awayGoals||'0')+(current.league?' · '+current.league:'');}}
+      }
+    }catch(e){goalsLiveMessage('⚠️ Surveillance momentanément indisponible : '+(e.message||'réessayez'));}
+    finally{goalsLivePolling=false;}
+  }
+  function goalsLiveStart(){clearInterval(goalsLiveTimer);goalsLiveSnapshots=null;goalsLiveCurrentKey='';goalsLiveCurrent=null;goalsLiveMessage('⏳ Recherche d’un match en direct…');goalsLivePoll();goalsLiveTimer=setInterval(goalsLivePoll,15000);}
+  function goalsLiveStop(){clearInterval(goalsLiveTimer);goalsLiveTimer=0;goalsLiveBusy=false;const frame=$('goalsLiveFrame');if(frame)frame.src='about:blank';goalsArea.classList.remove('live');}
  const goalsRead=()=>{try{const a=JSON.parse(localStorage.getItem(GOALS_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.url==='string'):[];}catch(_){return[];}};
  const goalsWrite=()=>{try{localStorage.setItem(GOALS_KEY,JSON.stringify(goalsQueue));return true;}catch(_){goalsStatus('Stockage local saturé : impossible de conserver ce nouveau lien.');return false;}};
  const goalsStatus=(msg)=>{const n=$('goalsNowMeta');if(n)n.textContent=msg;};
@@ -4231,10 +4278,10 @@ function renderResume() {
    const sp=$('spotifyPane');if(sp)sp.hidden=true;const wp=$('webReaderPane');if(wp)wp.hidden=true;
    goalsQueue=goalsRead();goalsPane.hidden=false;$('playlist').hidden=true;
    $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===goalsTab));
-   setMode('goals');$('nowPlaying').textContent='⚽ WEBS Voir Plus Foot';updatePlayBtn();goalsRenderQueue();
+   setMode('goals');$('nowPlaying').textContent='⚽ WEBS Voir Plus Foot';updatePlayBtn();goalsRenderQueue();goalsLiveStart();
    if(goalsIndex>=0&&goalsQueue[goalsIndex])goalsRenderQueue();
  }
- function goalsHide(){if(!goalsPane)return;goalsPane.hidden=true;if(!tvDriveActive&&mesFilmsPane.hidden&&!matchsActive)$('playlist').hidden=false;}
+ function goalsHide(){if(!goalsPane)return;goalsLiveStop();goalsPane.hidden=true;if(!tvDriveActive&&mesFilmsPane.hidden&&!matchsActive)$('playlist').hidden=false;}
  goalsTab?.addEventListener('click',goalsShow);
  $('tabs')?.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b!==goalsTab)goalsHide();},true);
  $('goalsBack')?.addEventListener('click',()=>{goalsHide();$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));filter='all';renderList();setMode(current<0?'empty':items[current].type);$('nowPlaying').textContent=current<0?'Aucun média':items[current].name;});
