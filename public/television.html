@@ -4430,6 +4430,7 @@ function renderResume() {
  }
  const matchsFrame = $('matchsFrame'), mpFrame = $('matchsPlayerFrame'), mpBar = $('matchsBar');
  let matchsJour = 'today', matchsCourant = null, matchsInfo = null, matchsBarTimer = 0, matchsListeData = [];
+ let matchsBasketTimer = null, matchsBasketActive = false;
  const matchsEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
  // Déplacer la liste des autres matchs sous les menus de la barre latérale.
  const matchsNextPanel = $('matchsNext');
@@ -4439,6 +4440,7 @@ function renderResume() {
  const matchsMajBtn = () => { const t = document.fullscreenElement === matchsPane ? '✕ Quitter le plein écran' : '⛶ Plein écran'; ['matchsFS', 'mpFS'].forEach(i => { const b = $(i); if (b) b.textContent = t; }); };
  document.addEventListener('fullscreenchange', matchsMajBtn);
  function matchsVue(v) {
+   if (v !== 'site') { matchsBasketActive = false; clearInterval(matchsBasketTimer); matchsBasketTimer = null; }
    matchsPane.classList.remove('vue-liste', 'vue-lecteur', 'vue-site'); matchsPane.classList.add('vue-' + v);
    if (v !== 'lecteur') { mpFrame.src = 'about:blank'; $('matchsMsg').hidden = true; }
    if (v !== 'site' && matchsFrame.src) matchsFrame.removeAttribute('src');
@@ -4623,7 +4625,19 @@ function renderResume() {
  }));
  $('matchsRefresh')?.addEventListener('click', matchsCharger);
  $('matchsSite')?.addEventListener('click', () => { if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour utiliser le site complet.'); return; } matchsVue('site'); matchsFrame.src = 'https://kooralive.la/'; });
- $('matchsBasket')?.addEventListener('click', () => { if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour consulter le basketball.'); return; } matchsVue('site'); $('mpTitle').textContent = '🏀 Basketball · VelKoora'; matchsFrame.src = 'https://velkoora.com/basketball.php'; });
+ $('matchsBasket')?.addEventListener('click', () => {
+   if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour consulter le basketball.'); return; }
+   matchsVue('site'); matchsBasketActive = true;
+   $('mpTitle').textContent = '🏀 Basketball · Scores et matchs en direct';
+   const url = 'https://velkoora.com/basketball.php';
+   matchsFrame.src = url;
+   clearInterval(matchsBasketTimer);
+   // Actualise le tableau de scores sans intervention de l'abonné.
+   matchsBasketTimer = setInterval(() => {
+     if (!matchsBasketActive || document.visibilityState !== 'visible' || !matchsActive) return;
+     matchsFrame.src = url + '?_mw_refresh=' + Date.now();
+   }, 60000);
+ });
  $('matchsList')?.addEventListener('click', () => { matchsQuitterPE(); matchsMontrerListe(); });
  $('matchsFS')?.addEventListener('click', () => { if (document.fullscreenElement === matchsPane) matchsQuitterPE(); else matchsPleinEcran(); });
  function matchsHide() {
