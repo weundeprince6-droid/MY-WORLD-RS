@@ -117,12 +117,69 @@ async function premiumOuErreur(request, env) {
   return null;
 }
 
+
+let fcmCache={token:"",expires:0};
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
+const enc=s=>b64u(new TextEncoder().encode(s));
+async function fcmAuth(env){
+ if(fcmCache.token&&fcmCache.expires>Date.now()+60000)return fcmCache.token;
+ if(!env.FIREBASE_SERVICE_ACCOUNT)throw Error("Secret FIREBASE_SERVICE_ACCOUNT absent");
+ const a=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT),now=Math.floor(Date.now()/1000);
+ const pem=a.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,"");
+ const key=await crypto.subtle.importKey("pkcs8",Uint8Array.from(atob(pem),c=>c.charCodeAt(0)),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
+ const unsigned=enc(JSON.stringify({alg:"RS256",typ:"JWT"}))+"."+enc(JSON.stringify({iss:a.client_email,sub:a.client_email,aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600,scope:"https://www.googleapis.com/auth/firebase.messaging"}));
+ const sig=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,new TextEncoder().encode(unsigned));
+ const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:unsigned+"."+b64u(sig)})});
+ const j=await r.json();if(!r.ok||!j.access_token)throw Error("OAuth Firebase: "+(j.error_description||j.error||r.status));
+ fcmCache={token:j.access_token,expires:Date.now()+(j.expires_in||3600)*1000};return fcmCache.token;
+}
+async function envoyerBut(env,token,m,side){
+ const a=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT),access=await fcmAuth(env),score=(m.homeGoals||"0")+" - "+(m.awayGoals||"0");
+ const title="⚽ BUT ! "+(side==="home"?m.home:m.away),body=m.home+" "+score+" "+m.away+(m.league?" · "+m.league:"");
+ const r=await fetch("https://fcm.googleapis.com/v1/projects/"+a.project_id+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({message:{token,data:{title,body,url:"https://weundeprince6-droid.github.io/MY-WORLD-RS/television.html",tag:"but-"+encodeURIComponent(m.home+"-"+m.away)+"-"+score}}})});
+ const j=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,error:JSON.stringify(j)};
+}
+async function diffuserBut(env,m,side){
+ const list=await env.PUSH_TOKENS.list({prefix:"push:device:",limit:1000});
+ for(const item of list.keys){const raw=await env.PUSH_TOKENS.get(item.name);if(!raw)continue;
+  let rec;try{rec=JSON.parse(raw)}catch(e){await env.PUSH_TOKENS.delete(item.name);continue}
+  const result=await envoyerBut(env,rec.token,m,side);
+  if(!result.ok&&(result.status===404||/UNREGISTERED|INVALID_ARGUMENT/.test(result.error)))await env.PUSH_TOKENS.delete(item.name);
+ }
+}
+async function pushRoute(request,env,route){
+ if(!env.PUSH_TOKENS)return reply({error:"Stockage push non configuré : ajoutez le binding KV PUSH_TOKENS dans Cloudflare."},503);
+ const denied=await premiumOuErreur(request,env);if(denied)return denied;
+ const body=await request.json().catch(()=>({})),token=String(body.token||"");
+ if(token.length<50||token.length>4096)return reply({error:"Jeton de notification invalide."},400);
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)),key="push:device:"+b64u(digest);
+ if(route==="push/subscribe")await env.PUSH_TOKENS.put(key,JSON.stringify({token,createdAt:new Date().toISOString()}));
+ else await env.PUSH_TOKENS.delete(key);
+ return reply({ok:true});
+}
+async function surveillerButs(env){
+ if(!env.PUSH_TOKENS||!env.FIREBASE_SERVICE_ACCOUNT)return;
+ const r=await fetch(SITE+DAYS.today+"/",{headers:HEADERS});if(!r.ok)throw Error("Source matchs indisponible: "+r.status);
+ for(const m of parseMatches(await r.text())){
+  if(!m.home||!m.away)continue;
+  const key=[m.home,m.away,m.league||""].join("|").toLowerCase(),storage="push:score:"+encodeURIComponent(key);
+  const next={h:parseInt(m.homeGoals,10)||0,a:parseInt(m.awayGoals,10)||0,status:m.status};
+  const raw=await env.PUSH_TOKENS.get(storage),old=raw?JSON.parse(raw):null;
+  await env.PUSH_TOKENS.put(storage,JSON.stringify(next),{expirationTtl:172800});
+  if(!old||old.status!=="live"||m.status!=="live")continue;
+  if(next.h>old.h)await diffuserBut(env,m,"home");
+  if(next.a>old.a)await diffuserBut(env,m,"away");
+ }
+}
+
 export default {
   async fetch(request, env) {
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization" } });
-    if (request.method !== "GET") return reply({ error: "Méthode non autorisée." }, 405);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization" } });
+    if (request.method !== "GET" && request.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
     const url = new URL(request.url), route = url.pathname.replace(/^\/+|\/+$/g, "");
     try {
+      if (request.method === "POST" && (route === "push/subscribe" || route === "push/unsubscribe")) return await pushRoute(request, env, route);
+      if (request.method !== "GET") return reply({ error: "Méthode non autorisée." }, 405);
       if (route === "matches" || route === "player") {
         const refus = await premiumOuErreur(request, env);
         if (refus) return refus;
@@ -149,5 +206,6 @@ export default {
       }
       return reply({ error: "Route inconnue." }, 404);
     } catch (e) { return reply({ error: "Erreur serveur." }, 500); }
-  }
+  },
+  async scheduled(controller, env, ctx) { ctx.waitUntil(surveillerButs(env).catch(e => console.error("Push goals cron:",e?.message||e))); }
 };
