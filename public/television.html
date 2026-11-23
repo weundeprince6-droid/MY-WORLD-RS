@@ -673,6 +673,25 @@ body.tv-fullscreen #stage{display:block!important;position:fixed!important;inset
 body.tv-fullscreen #viewer{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#05080d!important}
 body.tv-fullscreen #titleBar,body.tv-fullscreen #controls{display:none!important}
 body.tv-fullscreen #viewer #tvPane{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;gap:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important}
+#mwTicker{position:fixed;left:0;right:0;bottom:0;height:32px;z-index:9000;display:flex;align-items:center;background:#050608;border-top:1px solid #2a3446;color:#e8eef9;font-size:13px}
+#mwTicker[hidden]{display:none!important}
+#mwTicker .tk-label{flex:0 0 auto;padding:0 12px;height:100%;display:flex;align-items:center;background:#1f9d63;color:#fff;font-weight:800;font-size:12px;letter-spacing:.4px}
+#mwTicker .tk-view{flex:1;min-width:0;overflow:hidden;position:relative;height:100%}
+#mwTicker .tk-track{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;animation:mwTick var(--tk-dur,60s) linear infinite;will-change:transform}
+#mwTicker:hover .tk-track{animation-play-state:paused}
+#mwTicker .tk-item{padding:0 22px;border-right:1px solid #2a3446;display:inline-flex;gap:7px;align-items:center}
+#mwTicker .tk-item b{color:#ffd166}#mwTicker .tk-live{color:#ff5a5a;font-weight:800}
+#mwTicker button{flex:0 0 auto;height:100%;padding:0 11px;border:0;border-left:1px solid #2a3446;background:#0d121a;color:#cfd8e6;cursor:pointer;font-size:12px}
+@keyframes mwTick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+body.has-ticker #app,body.has-ticker.tv-fullscreen #app{height:calc(100vh - 32px)!important}
+body.has-ticker.tv-fullscreen #stage{height:calc(100vh - 32px)}
+#mwAlertes{position:fixed;top:14px;right:14px;z-index:9500;display:grid;gap:10px;width:min(360px,calc(100vw - 28px))}
+.mw-goal{padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#0f3d2a,#0b1f17);border:2px solid #1fbf75;color:#fff;box-shadow:0 10px 30px #000a;animation:mwPop .35s ease-out}
+.mw-goal .g-t{font-size:12px;font-weight:900;letter-spacing:1px;color:#ffd166}
+.mw-goal .g-s{font-size:19px;font-weight:900;margin:4px 0}.mw-goal .g-s em{font-style:normal;color:#ffd166}
+.mw-goal .g-l{font-size:12px;color:#a9c9b8}
+.mw-goal .g-b{margin-top:9px;display:flex;gap:8px}.mw-goal button{padding:7px 12px;border-radius:9px;border:0;background:#1f9d63;color:#fff;font-weight:800;cursor:pointer}.mw-goal button.x{background:#243344}
+@keyframes mwPop{from{transform:translateY(-14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 #tvGallery{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:#07090d;color:#fff}
 #tvGallery[hidden]{display:none!important}
 #tvGallery .tg-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid #202734;background:#050608}
@@ -1805,6 +1824,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <button type="button" id="ytDlGo" style="background:var(--accent);border-color:var(--accent);color:#fff">⬇ Télécharger</button>
   </div>
 </dialog>
+<div id="mwAlertes" aria-live="polite"></div>
+<div id="mwTicker" hidden><span class="tk-label">⚽ PROGRAMME</span><div class="tk-view"><div class="tk-track" id="mwTickTrack"></div></div><button type="button" id="mwAlertBtn" title="Activer ou couper les alertes de but">🔔 Alertes de but</button><button type="button" id="mwTickClose" title="Masquer la bande">✕</button></div>
 <script>
 (() => {
 'use strict';
@@ -4152,7 +4173,7 @@ function renderResume() {
    const b = matchsEl('button', '', 'Me connecter'); b.type = 'button'; const m = matchsEl('div', '', message || ''); m.id = 'aboFormMsg'; m.style.cssText = 'color:#ffb4b4;font-size:13px;min-height:1em';
    const go = async () => { b.disabled = true; m.textContent = ''; try {
      const r = await fetch(LICENCES_API + 'lecteurProSubscriberLogin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u.value, password: pw.value }) }); const j = await r.json().catch(() => ({}));
-     if (!r.ok) throw new Error(j.error || 'Connexion impossible'); aboEcrire({ token: j.token, username: j.username, name: j.name }); matchsCharger();
+     if (!r.ok) throw new Error(j.error || 'Connexion impossible'); aboEcrire({ token: j.token, username: j.username, name: j.name }); try { localStorage.removeItem(BANDE_KEY); } catch (e2) {} alerteDemarrer(); matchsCharger();
    } catch (e) { m.textContent = e.message || 'Connexion impossible'; b.disabled = false; } };
    b.addEventListener('click', go); pw.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
    const l = matchsEl('a', '', 'Voir les offres'); l.href = 'lecteur-pro-offres.html'; l.target = '_blank'; l.style.cssText = 'font-size:13px';
@@ -4169,7 +4190,7 @@ function renderResume() {
    let c = $('aboChip'); if (!c) { c = matchsEl('span', '', ''); c.id = 'aboChip'; c.style.cssText = 'font-size:12px;opacity:.9;display:inline-flex;gap:6px;align-items:center'; h.insertBefore(c, $('matchsRefresh')); }
    c.replaceChildren(); if (!a) return;
    c.append('🎟 ' + (a.username || 'Abonné'));
-   const o = matchsEl('button', '', 'Se déconnecter'); o.type = 'button'; o.addEventListener('click', async () => { try { await fetch(LICENCES_API + 'lecteurProSubscriberLogout', { method: 'POST', headers: { Authorization: 'Bearer ' + a.token } }); } catch (e) {} aboEcrire(null); matchsBarreCompte(); matchsCharger(); });
+   const o = matchsEl('button', '', 'Se déconnecter'); o.type = 'button'; o.addEventListener('click', async () => { try { await fetch(LICENCES_API + 'lecteurProSubscriberLogout', { method: 'POST', headers: { Authorization: 'Bearer ' + a.token } }); } catch (e) {} aboEcrire(null); alerteBase = null; alertePoll(); matchsBarreCompte(); matchsCharger(); });
    c.append(o);
  }
  const matchsFrame = $('matchsFrame'), mpFrame = $('matchsPlayerFrame'), mpBar = $('matchsBar');
@@ -4345,6 +4366,72 @@ function renderResume() {
    filter = 'all'; renderList(); setMode(current < 0 ? 'empty' : items[current].type);
    $('nowPlaying').textContent = current < 0 ? 'Aucun média' : items[current].name;
  });
+
+ // ===== Alertes de but + bande défilante du programme (abonnés) =====
+ const ALERTE_KEY = 'mwAlertesBut', BANDE_KEY = 'mwBandeMasquee';
+ let alerteDonnees = [], alerteBase = null, alerteTimer = 0, bandeDernier = 0, bandeTimer = 0;
+ const alerteActive = () => { try { return localStorage.getItem(ALERTE_KEY) !== '0'; } catch (e) { return true; } };
+ const bandeMasquee = () => { try { return localStorage.getItem(BANDE_KEY) === '1'; } catch (e) { return false; } };
+ const alerteCle = (m) => (m.home || '') + '|' + (m.away || '') + '|' + (m.league || '');
+ function alerteBip() {
+   try {
+     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = new C(), t = c.currentTime;
+     [[660, 0], [880, .18], [1100, .36]].forEach(([f, d]) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + .03); g.gain.exponentialRampToValueAtTime(0.0001, t + d + .3); o.connect(g); g.connect(c.destination); o.start(t + d); o.stop(t + d + .32); });
+     setTimeout(() => { try { c.close(); } catch (e) {} }, 1200);
+   } catch (e) {}
+ }
+ function alerteBut(m, equipe, ancien) {
+   const score = (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0'), texte = (equipe === 'home' ? m.home : m.away);
+   alerteBip();
+   try { if ('Notification' in window && Notification.permission === 'granted') new Notification('⚽ BUT ! ' + texte, { body: m.home + ' ' + score + ' ' + m.away + (m.league ? ' · ' + m.league : '') }); } catch (e) {}
+   const box = $('mwAlertes'); if (!box) return;
+   const card = matchsEl('div', 'mw-goal', ''); card.append(matchsEl('div', 'g-t', '⚽ BUT !  ' + texte.toUpperCase()));
+   const sc = matchsEl('div', 'g-s', ''); sc.append(m.home + '  '); const em = matchsEl('em', '', score); sc.append(em); sc.append('  ' + m.away); card.append(sc);
+   if (m.league) card.append(matchsEl('div', 'g-l', m.league));
+   const row = matchsEl('div', 'g-b', ''), go = matchsEl('button', '', '▶ Regarder'), x = matchsEl('button', 'x', 'Fermer'); go.type = x.type = 'button';
+   const fin = () => card.remove();
+   go.addEventListener('click', () => { fin(); matchsTab?.click(); setTimeout(() => { if (m.link) matchsOuvrir(m); }, 500); }); x.addEventListener('click', fin);
+   row.append(go, x); card.append(row); box.prepend(card); while (box.children.length > 4) box.lastChild.remove(); setTimeout(fin, 20000);
+ }
+ function alerteAnalyser(liste) {
+   const base = {}; for (const m of liste) base[alerteCle(m)] = { h: parseInt(m.homeGoals, 10) || 0, a: parseInt(m.awayGoals, 10) || 0, st: m.status };
+   if (alerteBase && alerteActive()) {
+     for (const m of liste) {
+       const o = alerteBase[alerteCle(m)], n = base[alerteCle(m)]; if (!o || m.status !== 'live') continue;
+       if (n.h > o.h) alerteBut(m, 'home', o); else if (n.a > o.a) alerteBut(m, 'away', o);
+     }
+   }
+   alerteBase = base;
+ }
+ function bandeRendre() {
+   const bar = $('mwTicker'), track = $('mwTickTrack'); if (!bar || !track) return;
+   const ok = aboLire() && !bandeMasquee(); document.body.classList.toggle('has-ticker', !!ok && alerteDonnees.some(m => m.status !== 'finished')); 
+   const items = [...alerteDonnees.filter(m => m.status === 'live'), ...alerteDonnees.filter(m => m.status === 'upcoming').sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))];
+   if (!ok || !items.length) { bar.hidden = true; document.body.classList.remove('has-ticker'); return; }
+   bar.hidden = false; track.replaceChildren();
+   const un = () => { const f = document.createDocumentFragment(); for (const m of items) { const it = matchsEl('span', 'tk-item', ''); if (m.status === 'live') { it.append(matchsEl('span', 'tk-live', '● EN DIRECT'), m.home + ' '); it.append(matchsEl('b', '', (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')), ' ' + m.away); } else { it.append(matchsEl('b', '', '⏰ ' + (m.time || '—')), m.home + ' vs ' + m.away); } if (m.league) it.append('· ' + m.league); if (m.channel) it.append('· 📺 ' + m.channel); f.appendChild(it); } return f; };
+   track.append(un(), un()); // contenu doublé : défilement sans coupure
+   requestAnimationFrame(() => { const w = track.scrollWidth / 2; track.style.setProperty('--tk-dur', Math.max(30, Math.round(w / 70)) + 's'); });
+   $('mwAlertBtn').textContent = alerteActive() ? '🔔 Alertes de but : OUI' : '🔕 Alertes de but : NON';
+   bandeDernier = Date.now();
+ }
+ async function alertePoll() {
+   if (!aboLire()) { alerteDonnees = []; alerteBase = null; bandeRendre(); return; }
+   try {
+     const j = await matchsFetch('matches?day=today'); alerteDonnees = Array.isArray(j.matches) ? j.matches.filter(m => m && m.home && m.away) : [];
+     alerteAnalyser(alerteDonnees);
+     if (!bandeDernier || Date.now() - bandeDernier >= 300000 || $('mwTicker').hidden) bandeRendre(); // la bande se renouvelle toutes les 5 minutes
+   } catch (e) { if (e.login) { alerteDonnees = []; bandeRendre(); } }
+ }
+ function alerteDemarrer() { clearInterval(alerteTimer); alertePoll(); alerteTimer = setInterval(alertePoll, 60000); }
+ $('mwAlertBtn')?.addEventListener('click', () => {
+   const on = !alerteActive(); try { localStorage.setItem(ALERTE_KEY, on ? '1' : '0'); } catch (e) {}
+   if (on) { alerteBip(); try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
+   $('mwAlertBtn').textContent = on ? '🔔 Alertes de but : OUI' : '🔕 Alertes de but : NON';
+ });
+ $('mwTickClose')?.addEventListener('click', () => { try { localStorage.setItem(BANDE_KEY, '1'); } catch (e) {} bandeRendre(); });
+ window.mwAlertePoll = alertePoll; // utilisé aussi par les tests
+ setTimeout(alerteDemarrer, 2500);
  function youtubeId(value) {
    try {
      const u = new URL(value.trim());
