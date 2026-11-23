@@ -1416,7 +1416,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <button type="button" id="tvTab">📺 TV</button>
         <button type="button" id="radioTab">📻 RADIO</button>
         <button type="button" id="fifaTab">🏆 FIFA+</button>
-        <button type="button" id="goalsTab">⚽ WEBS Voir Plus Foot</button>
         <button type="button" id="profileTab">👤 Profil</button>
         <button type="button" id="aboTab">🎟 Mon compte abonné</button>
         <button type="button" id="settingsTab">⚙️ Paramètres du lecteur</button>
@@ -4354,7 +4353,7 @@ function renderResume() {
    matchsListeData = [];
    const f = $('aboForm'); // formulaire déjà affiché : on ne le reconstruit pas (sinon ce que l'abonné tape serait effacé)
    if (f && f.isConnected) { if (message) { const m = $('aboFormMsg'); if (m) m.textContent = message; } return; }
-   $('matchsGrid').replaceChildren(matchsFormulaireConnexion(message));
+   $('matchsGrid').replaceChildren(matchsFormulaireConnexion(message), matchsCarteWEBS());
  }
  function matchsBarreCompte() {
    const a = aboLire(), h = document.querySelector('#matchsPane .matchs-head'); if (!h) return;
@@ -4447,6 +4446,21 @@ function renderResume() {
    if (m.link) c.addEventListener('click', () => matchsOuvrir(m));
    return c;
  }
+ function matchsCarteWEBS() {
+   const c = matchsEl('button', 'mcard'); c.type = 'button';
+   const row = matchsEl('div', 'mrow');
+   const name = matchsEl('div', 'mteam');
+   name.appendChild(matchsEl('span', '', '⚽'));
+   name.appendChild(matchsEl('strong', '', 'WEBS Voir Plus Foot'));
+   row.appendChild(name);
+   row.appendChild(matchsEl('div', 'mmid', 'BUT → ZAP'));
+   row.appendChild(matchsEl('div', 'mteam', 'EN CONTINU'));
+   c.appendChild(row);
+   c.appendChild(matchsEl('div', 'mmeta', 'Chaîne automatique · change de match au prochain but ailleurs'));
+   c.appendChild(matchsEl('span', 'mgo', '▶ Ouvrir la chaîne'));
+   c.addEventListener('click', goalsShow);
+   return c;
+ }
  let matchsLoadSeq = 0;
  async function matchsCharger() {
    const seq = ++matchsLoadSeq, g = $('matchsGrid');
@@ -4458,16 +4472,16 @@ function renderResume() {
      matchsBarreCompte();
      matchsListeData = Array.isArray(j.matches) ? j.matches : [];
      const directs = matchsListeData.filter(m => m && m.status === 'live');
-     g.replaceChildren();
+     g.replaceChildren(matchsCarteWEBS());
      if (!directs.length) g.appendChild(matchsEl('div', 'mempty', matchsJour === 'today' ? 'Aucun match actuellement signalé en direct par Kooralive. La liste se resynchronise automatiquement.' : 'Aucun match en direct pour ce jour.'));
      directs.forEach(m => g.appendChild(matchsCarte(m)));
      matchsProchainsAfficher();
    } catch (e) {
      if (seq !== matchsLoadSeq) return;
      if (e.login) { matchsBarreCompte(); matchsAfficherConnexion(aboLire() ? '' : (e.message && !/requise/.test(e.message) ? e.message : '')); return; }
-     if (e.premium) { g.replaceChildren(matchsEl('div', 'mempty', e.message)); return; }
+     if (e.premium) { g.replaceChildren(matchsCarteWEBS(), matchsEl('div', 'mempty', e.message)); return; }
      const d = matchsEl('div', 'mempty', 'Impossible de synchroniser les directs (' + (e.message || 'erreur') + '). Vérifiez votre connexion, ou utilisez « Site complet ».');
-     g.replaceChildren(d);
+     g.replaceChildren(matchsCarteWEBS(), d);
    }
  }
  function matchsProchainsAfficher() {
