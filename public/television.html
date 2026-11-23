@@ -1341,6 +1341,41 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  #app.reader-home #tabs button .menu-icon{flex-basis:36px;width:36px;height:36px;border-radius:11px;font-size:19px}
 }
 
+
+/* WEBS Voir Plus Foot — bibliothèque de clips réels */
+#viewer #goalsPane{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;gap:12px;padding:clamp(12px,2vw,22px);overflow:auto;background:var(--bg);color:var(--text)}
+#viewer #goalsPane[hidden]{display:none!important}
+#goalsPane .goals-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;background:var(--panel);border:1px solid var(--border);border-radius:13px}
+.goals-brand{display:flex;align-items:center;gap:11px}.goals-brand>span{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,var(--accent),var(--accent2));font-size:23px}.goals-brand strong{display:block;font-size:14px;letter-spacing:1px}.goals-brand small{display:block;margin-top:3px;color:var(--muted);font-size:11px}
+#goalsPane button{border:1px solid var(--border);border-radius:9px;background:var(--panel2);color:var(--text);padding:8px 11px;font-weight:700;cursor:pointer}
+#goalsPane button:hover{border-color:var(--accent2)}
+#goalsPane button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.goals-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr);gap:12px;flex:1;min-height:0}
+.goals-screen,.goals-library{min-width:0;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px}
+.goals-screen{display:flex;flex-direction:column;gap:10px}
+.goals-live{display:flex;align-items:center;gap:8px;color:#ef6868;font-size:10px;font-weight:900;letter-spacing:1.3px}.goals-live span{width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 4px #ef444422}
+#goalsPlayerArea{position:relative;display:grid;place-items:center;flex:1;min-height:220px;background:#000;border-radius:11px;overflow:hidden}
+#goalsVideo,#goalsYoutube{display:none;width:100%;height:100%;min-height:220px;max-height:62vh;border:0;background:#000}
+#goalsPlayerArea.youtube #goalsYoutube{display:block}
+#goalsPlayerArea.video #goalsVideo{display:block}
+#goalsPlayerArea iframe{width:100%;height:100%;min-height:220px;border:0}
+#goalsEmpty{padding:25px;text-align:center;color:#c7c7d2;max-width:420px}#goalsEmpty>div{font-size:54px}#goalsEmpty strong{display:block;margin:8px 0}#goalsEmpty p{font-size:12px;line-height:1.6;color:#a4a4b5}
+#goalsPlayerArea.video #goalsEmpty,#goalsPlayerArea.youtube #goalsEmpty{display:none}
+.goals-now{display:flex;flex-direction:column;gap:4px}.goals-now strong{font-size:14px}.goals-now span{font-size:11px;color:var(--muted)}
+.goals-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.goals-controls #goalsCount{margin-left:auto;color:var(--muted);font-size:11px}
+.goals-library{display:flex;flex-direction:column;gap:10px;overflow:auto}.goals-library-title{display:flex;align-items:center;justify-content:space-between}.goals-library-title strong{font-size:13px}.goals-library-title span{color:var(--accent2);font-size:12px}
+#goalsAddForm{display:grid;gap:7px;padding:11px;background:var(--panel2);border:1px solid var(--border);border-radius:11px}
+#goalsAddForm label{font-size:11px;color:var(--muted);font-weight:700}
+#goalsAddForm input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
+#goalsAddForm button{margin-top:3px}
+.goals-note{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+#goalsQueue{display:grid;gap:7px}
+.goals-item{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--panel2)}
+.goals-item.active{border-color:var(--accent2);background:color-mix(in srgb,var(--accent) 17%,var(--panel2))}
+.goals-item .goals-item-main{flex:1;min-width:0;text-align:left;background:transparent!important;border:0!important;padding:3px!important}
+.goals-item strong,.goals-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.goals-item strong{font-size:11px}.goals-item small{margin-top:3px;color:var(--muted);font-size:9px}
+.goals-item .goals-remove{padding:5px 7px!important;color:#e88!important}
+@media(max-width:850px){.goals-layout{grid-template-columns:1fr}.goals-screen{min-height:55vh}#goalsPlayerArea{min-height:220px}.goals-library{max-height:none}}
 </style>
 
 
@@ -1379,6 +1414,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <button type="button" id="tvTab">📺 TV</button>
         <button type="button" id="radioTab">📻 RADIO</button>
         <button type="button" id="fifaTab">🏆 FIFA+</button>
+        <button type="button" id="goalsTab">⚽ WEBS Voir Plus Foot</button>
         <button type="button" id="profileTab">👤 Profil</button>
         <button type="button" id="aboTab">🎟 Mon compte abonné</button>
         <button type="button" id="settingsTab">⚙️ Paramètres du lecteur</button>
@@ -1601,6 +1637,37 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <div id="matchsFloat"><button id="matchsList" type="button">← Liste des matchs</button><button id="matchsFS" type="button">⛶ Plein écran</button></div>
         <iframe id="matchsFrame" title="Kooralive - site complet" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" referrerpolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
       </section>
+      <section id="goalsPane" hidden aria-label="WEBS Voir Plus Foot">
+        <header class="goals-head">
+          <div class="goals-brand"><span>⚽</span><div><strong>WEBS VOIR PLUS FOOT</strong><small>Les vrais buts · bibliothèque en boucle</small></div></div>
+          <button id="goalsBack" type="button">← Retour au lecteur</button>
+        </header>
+        <div class="goals-layout">
+          <section class="goals-screen">
+            <div class="goals-live"><span></span> CHAÎNE DE BUTS</div>
+            <div id="goalsPlayerArea">
+              <div id="goalsYoutube"></div>
+              <video id="goalsVideo" playsinline controls preload="metadata"></video>
+              <div id="goalsEmpty"><div>⚽</div><strong>Votre chaîne de buts</strong><p>Ajoutez des liens vers de véritables séquences de buts pour commencer la diffusion en boucle.</p></div>
+            </div>
+            <div class="goals-now"><strong id="goalsNowTitle">Aucune vidéo sélectionnée</strong><span id="goalsNowMeta">Les vidéos ajoutées resteront dans cette bibliothèque sur cet appareil.</span></div>
+            <div class="goals-controls"><button id="goalsPrev" type="button">⏮ Précédent</button><button id="goalsPlay" class="on" type="button">▶ Lire</button><button id="goalsNext" type="button">Suivant ⏭</button><span id="goalsCount">0 vidéo</span></div>
+          </section>
+          <aside class="goals-library">
+            <div class="goals-library-title"><strong>📚 Bibliothèque permanente</strong><span id="goalsLibraryCount">0</span></div>
+            <form id="goalsAddForm">
+              <label for="goalsUrl">Lien de la vidéo réelle du but</label>
+              <input id="goalsUrl" type="url" required placeholder="Lien YouTube ou fichier MP4/WebM">
+              <label for="goalsDescription">Match / équipes (facultatif)</label>
+              <input id="goalsDescription" type="text" maxlength="120" placeholder="Ex. Real Madrid – Barcelona">
+              <button class="on" type="submit">＋ Ajouter à la chaîne</button>
+            </form>
+            <p class="goals-note">Ajoutez uniquement des séquences réelles provenant de sources autorisées. Les liens sont conservés localement dans ce navigateur ; les vidéos restent hébergées par leur source.</p>
+            <div id="goalsQueue" aria-live="polite"></div>
+          </aside>
+        </div>
+      </section>
+
       <video id="video" class="layer" playsinline></video>
       <iframe id="youtubeFrame" class="layer" title="Lecteur YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
       <canvas id="visualizer" class="layer"></canvas>
@@ -2913,7 +2980,7 @@ $('tabs').onclick = (e) => {
   if (b.id === 'aboTab') { window.location.href = 'lecteur-pro-abonne.html'; return; }
   if (b.id === 'settingsTab') { window.location.href = 'lecteur-pro-parametres.html'; return; }
   if (b.id === 'offresTab') { window.location.href = 'lecteur-pro-offres.html'; return; }
-  if (b.id === 'tvDriveTab' || b.id === 'mesFilmsTab' || b.id === 'youtubeTab' || b.id === 'matchsTab' || b.id === 'fifaTab' || b.id === 'tvTab') return;
+  if (b.id === 'tvDriveTab' || b.id === 'mesFilmsTab' || b.id === 'youtubeTab' || b.id === 'matchsTab' || b.id === 'fifaTab' || b.id === 'goalsTab' || b.id === 'tvTab') return;
   if (typeof tvHide === 'function') tvHide();
   if (typeof tvDriveHide === 'function') tvDriveHide();
   if (typeof youtubeHide === 'function') youtubeHide();
@@ -4117,6 +4184,65 @@ function renderResume() {
   $('tvRefreshList')?.addEventListener('click',()=>{tvLoadFree(true);tvFilterList();if(tvCurrentStationKey)tvSelectStation(tvCurrentStationKey)});
   $('tvBack')?.addEventListener('click', () => { tvHide(); $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all')); filter='all'; renderList(); setMode(current<0?'empty':items[current].type); $('nowPlaying').textContent=current<0?'Aucun média':items[current].name; });
   tvTab?.addEventListener('click', tvShow);
+
+ // ===== WEBS Voir Plus Foot : clips réels ajoutés à une bibliothèque locale en boucle =====
+ const goalsTab=$('goalsTab'), goalsPane=$('goalsPane'), goalsArea=$('goalsPlayerArea');
+ const GOALS_KEY='mwrs_webs_goal_clips_v1';
+ let goalsQueue=[], goalsIndex=-1, goalsYoutubePlayer=null, goalsYtReady=null;
+ const goalsRead=()=>{try{const a=JSON.parse(localStorage.getItem(GOALS_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.url==='string'):[];}catch(_){return[];}};
+ const goalsWrite=()=>{try{localStorage.setItem(GOALS_KEY,JSON.stringify(goalsQueue));return true;}catch(_){goalsStatus('Stockage local saturé : impossible de conserver ce nouveau lien.');return false;}};
+ const goalsStatus=(msg)=>{const n=$('goalsNowMeta');if(n)n.textContent=msg;};
+ const goalsVideoId=(url)=>{try{const u=new URL(url);if(u.hostname==='youtu.be')return u.pathname.slice(1).split('/')[0];if(/(^|\.)youtube\.com$/i.test(u.hostname)){if(u.searchParams.get('v'))return u.searchParams.get('v');const m=u.pathname.match(/\/(?:embed|shorts)\/([^/?]+)/);return m?m[1]:'';}}catch(_){}return'';};
+ const goalsDirectVideo=(url)=>/\.(mp4|webm|ogg)(?:$|[?#])/i.test(url);
+ function goalsRenderQueue(){
+   const box=$('goalsQueue');if(!box)return;box.replaceChildren();
+   $('goalsLibraryCount').textContent=String(goalsQueue.length);$('goalsCount').textContent=goalsQueue.length+' vidéo'+(goalsQueue.length>1?'s':'');
+   if(!goalsQueue.length){const e=document.createElement('div');e.className='mempty';e.textContent='Aucune séquence enregistrée pour le moment.';box.appendChild(e);return;}
+   goalsQueue.forEach((item,i)=>{const row=document.createElement('div');row.className='goals-item'+(i===goalsIndex?' active':'');
+     const play=document.createElement('button');play.type='button';play.className='goals-item-main';const title=document.createElement('strong');title.textContent=item.title||'Séquence de but';const sub=document.createElement('small');sub.textContent=(goalsVideoId(item.url)?'YouTube':'Vidéo directe')+' · ajoutée '+new Date(item.added||Date.now()).toLocaleDateString('fr-FR');play.append(title,sub);play.addEventListener('click',()=>goalsPlayAt(i));
+     const del=document.createElement('button');del.type='button';del.className='goals-remove';del.textContent='Retirer';del.title='Retirer ce lien de la bibliothèque';del.addEventListener('click',()=>{if(!confirm('Retirer cette séquence de la bibliothèque ?'))return;goalsQueue.splice(i,1);if(goalsIndex===i){goalsStop();goalsIndex=-1;}else if(goalsIndex>i)goalsIndex--;goalsWrite();goalsRenderQueue();});
+     row.append(play,del);box.appendChild(row);
+   });
+ }
+ function goalsStop(){const v=$('goalsVideo');if(v){v.pause();v.removeAttribute('src');v.load();}if(goalsYoutubePlayer&&goalsYoutubePlayer.stopVideo)try{goalsYoutubePlayer.stopVideo();}catch(_){}goalsArea.classList.remove('video','youtube');$('goalsEmpty').hidden=false;}
+ function goalsEnsureYoutube(){
+   if(window.YT&&window.YT.Player)return Promise.resolve();
+   if(goalsYtReady)return goalsYtReady;
+   goalsYtReady=new Promise((resolve,reject)=>{const old=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{if(typeof old==='function')try{old();}catch(_){}resolve();};let script=document.querySelector('script[src="https://www.youtube.com/iframe_api"]');if(!script){script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';script.onerror=()=>reject(new Error('API YouTube indisponible'));document.head.appendChild(script);}});
+   return goalsYtReady;
+ }
+ async function goalsPlayAt(index){
+   if(!goalsQueue.length){goalsIndex=-1;goalsRenderQueue();return;}
+   goalsIndex=(index+goalsQueue.length)%goalsQueue.length;const item=goalsQueue[goalsIndex],id=goalsVideoId(item.url),v=$('goalsVideo');
+   goalsRenderQueue();$('goalsNowTitle').textContent=item.title||'Séquence de but';goalsStatus('Lecture d’une séquence vidéo réelle · source externe');
+   if(id){
+     v.pause();v.removeAttribute('src');v.load();goalsArea.classList.remove('video');goalsArea.classList.add('youtube');
+     try{await goalsEnsureYoutube();if(!goalsYoutubePlayer){goalsYoutubePlayer=new YT.Player('goalsYoutube',{videoId:id,width:'100%',height:'100%',playerVars:{autoplay:1,controls:1,playsinline:1,rel:0},events:{onStateChange:e=>{if(e.data===0)goalsNext();},onError:()=>goalsStatus('Cette vidéo YouTube ne peut pas être intégrée. Passage manuel à la suivante.')}});}else goalsYoutubePlayer.loadVideoById(id);}
+     catch(e){goalsStatus('Impossible de charger le lecteur YouTube : '+(e.message||'erreur'));}
+   }else if(goalsDirectVideo(item.url)){
+     if(goalsYoutubePlayer&&goalsYoutubePlayer.stopVideo)try{goalsYoutubePlayer.stopVideo();}catch(_){}
+     goalsArea.classList.remove('youtube');goalsArea.classList.add('video');v.src=item.url;v.onended=goalsNext;v.onerror=()=>goalsStatus('La source vidéo ne répond pas ou son format n’est pas pris en charge.');v.play().catch(()=>goalsStatus('Appuyez sur Lecture pour démarrer cette vidéo.'));
+   }else{goalsStatus('Lien non pris en charge. Utilisez YouTube ou un lien direct MP4, WebM ou OGG.');}
+ }
+ function goalsNext(){if(goalsQueue.length)goalsPlayAt((goalsIndex+1)%goalsQueue.length);}
+ function goalsPrev(){if(goalsQueue.length)goalsPlayAt((goalsIndex-1+goalsQueue.length)%goalsQueue.length);}
+ function goalsShow(){
+   tvHide();radioHide();fifaHide();matchsHide();tvDriveHide();youtubeHide();cacherOngletMesFilms();
+   const sp=$('spotifyPane');if(sp)sp.hidden=true;const wp=$('webReaderPane');if(wp)wp.hidden=true;
+   goalsQueue=goalsRead();goalsPane.hidden=false;$('playlist').hidden=true;
+   $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===goalsTab));
+   setMode('goals');$('nowPlaying').textContent='⚽ WEBS Voir Plus Foot';updatePlayBtn();goalsRenderQueue();
+   if(goalsIndex>=0&&goalsQueue[goalsIndex])goalsRenderQueue();
+ }
+ function goalsHide(){if(!goalsPane)return;goalsPane.hidden=true;if(!tvDriveActive&&mesFilmsPane.hidden&&!matchsActive)$('playlist').hidden=false;}
+ goalsTab?.addEventListener('click',goalsShow);
+ $('tabs')?.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b!==goalsTab)goalsHide();},true);
+ $('goalsBack')?.addEventListener('click',()=>{goalsHide();$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));filter='all';renderList();setMode(current<0?'empty':items[current].type);$('nowPlaying').textContent=current<0?'Aucun média':items[current].name;});
+ $('goalsPrev')?.addEventListener('click',goalsPrev);$('goalsNext')?.addEventListener('click',goalsNext);
+ $('goalsPlay')?.addEventListener('click',()=>{if(goalsIndex<0)goalsPlayAt(0);else{const v=$('goalsVideo');if(goalsArea.classList.contains('video'))v.play().catch(()=>{});else if(goalsYoutubePlayer&&goalsYoutubePlayer.playVideo)goalsYoutubePlayer.playVideo();}});
+ $('goalsAddForm')?.addEventListener('submit',e=>{e.preventDefault();const url=$('goalsUrl').value.trim(),title=$('goalsDescription').value.trim();let u;try{u=new URL(url);}catch(_){goalsStatus('Entrez une adresse vidéo valide.');return;}if(!['http:','https:'].includes(u.protocol)||(!goalsVideoId(url)&&!goalsDirectVideo(url))){goalsStatus('Formats acceptés : lien YouTube ou fichier vidéo MP4, WebM, OGG.');return;}if(goalsQueue.some(x=>x.url===url)){goalsStatus('Cette vidéo est déjà dans la bibliothèque.');return;}goalsQueue.push({url,title:title||'Séquence de but',added:Date.now()});if(!goalsWrite()){goalsQueue.pop();return;}$('goalsUrl').value='';$('goalsDescription').value='';goalsRenderQueue();if(goalsQueue.length===1)goalsPlayAt(0);else goalsStatus('Séquence ajoutée et conservée dans cette bibliothèque.');});
+ goalsQueue=goalsRead();goalsRenderQueue();
+
  const matchsTab = $('matchsTab'), matchsPane = $('matchsPane');
  const fifaTab = $('fifaTab'), fifaPane = $('fifaPane');
  let fifaActive = false;
