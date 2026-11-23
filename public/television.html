@@ -1674,7 +1674,7 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
         </div>
       </section>
       <section id="matchsPane" class="vue-liste" hidden>
-        <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsToTv" type="button">📺 Retour à la TV</button><button id="matchsBack" type="button">← Mes fichiers</button><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button></div>
+        <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsToTv" type="button">📺 Retour à la TV</button><button id="matchsBack" type="button">← Mes fichiers</button><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button><button id="matchsBasket" type="button" title="Afficher les scores et le programme de basketball VelKoora">🏀 Basketball</button></div>
         <p class="matchs-help" id="matchsHelp">Choisissez un match : seule la vidéo s’affiche, sans le site autour, et vous pouvez la mettre en plein écran. Les heures sont celles du site Kooralive. Si un match ne démarre pas, essayez un autre serveur ou « Site complet ».</p>
         <div id="matchsGrid" aria-live="polite"></div>
         <div id="matchsPlayer">
@@ -4623,6 +4623,7 @@ function renderResume() {
  }));
  $('matchsRefresh')?.addEventListener('click', matchsCharger);
  $('matchsSite')?.addEventListener('click', () => { if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour utiliser le site complet.'); return; } matchsVue('site'); matchsFrame.src = 'https://kooralive.la/'; });
+ $('matchsBasket')?.addEventListener('click', () => { if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour consulter le basketball.'); return; } matchsVue('site'); $('mpTitle').textContent = '🏀 Basketball · VelKoora'; matchsFrame.src = 'https://velkoora.com/basketball.php'; });
  $('matchsList')?.addEventListener('click', () => { matchsQuitterPE(); matchsMontrerListe(); });
  $('matchsFS')?.addEventListener('click', () => { if (document.fullscreenElement === matchsPane) matchsQuitterPE(); else matchsPleinEcran(); });
  function matchsHide() {
