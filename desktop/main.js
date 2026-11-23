@@ -340,6 +340,15 @@ function configurerPermissions() {
   // YouTube refuse parfois les navigateurs qui se déclarent « Electron » : on se présente comme Chrome
   UA = ses.getUserAgent().replace(/\s*Electron\/\S+/i, '').replace(/\s*lecteur-pro\/\S+/i, '');
   ses.setUserAgent(UA);
+  // Matchs en direct : le lecteur vidéo (shootinggames1.com) refuse les pages qui l'affichent depuis une autre adresse
+  // (« Access Denied »). Dans l'application, on envoie la même provenance que sur le site d'origine du match.
+  const HOTES_LECTEUR = ['*://*.shootinggames1.com/*', '*://*.pinkshooters.com/*'];
+  ses.webRequest.onBeforeSendHeaders({ urls: HOTES_LECTEUR }, (details, rappel) => {
+    const h = { ...details.requestHeaders };
+    for (const k of Object.keys(h)) if (/^(referer|origin)$/i.test(k)) delete h[k];
+    h['Referer'] = 'https://22.pinkshooters.com/';
+    rappel({ requestHeaders: h });
+  });
 }
 
 function creerFenetre() {
