@@ -4332,7 +4332,7 @@ function renderResume() {
  }
  async function matchsOuvrir(m) {
    matchsCourant = m; matchsInfo = null; matchsProchainsAfficher(); matchsVue('lecteur');
-   const titre = m.home + ' – ' + m.away; $('mpTitle').textContent = titre; $('mpTitle').dir = 'auto'; $('nowPlaying').textContent = '⚽ ' + titre;
+   const titre = m.home + ' – ' + m.away; $('mpTitle').textContent = titre; $('mpTitle').dir = 'auto'; { const t = $('mpTitle'), a = logoEq(m.homeLogo, 22), b2 = logoEq(m.awayLogo, 22); t.style.display = 'inline-flex'; t.style.alignItems = 'center'; t.style.gap = '8px'; if (a) t.prepend(a); if (b2) t.append(b2); } $('nowPlaying').textContent = '⚽ ' + titre;
    $('mpServers').replaceChildren();
    const msg = $('matchsMsg'); msg.textContent = 'Ouverture du lecteur…'; msg.hidden = false; matchsMontrerBarre(4500);
    try {
@@ -4370,6 +4370,7 @@ function renderResume() {
  // ===== Alertes de but + bande défilante du programme (abonnés) =====
  const ALERTE_KEY = 'mwAlertesBut', BANDE_KEY = 'mwBandeMasquee';
  let alerteDonnees = [], alerteBase = null, alerteTimer = 0, bandeDernier = 0, bandeTimer = 0;
+ const logoEq = (url, taille) => { if (!url) return null; const i = document.createElement('img'); i.src = url; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.style.cssText = 'width:' + taille + 'px;height:' + taille + 'px;object-fit:contain;flex:0 0 auto'; i.onerror = () => i.remove(); return i; };
  const alerteActive = () => { try { return localStorage.getItem(ALERTE_KEY) !== '0'; } catch (e) { return true; } };
  const bandeMasquee = () => { try { return localStorage.getItem(BANDE_KEY) === '1'; } catch (e) { return false; } };
  const alerteCle = (m) => (m.home || '') + '|' + (m.away || '') + '|' + (m.league || '');
@@ -4386,7 +4387,7 @@ function renderResume() {
    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('⚽ BUT ! ' + texte, { body: m.home + ' ' + score + ' ' + m.away + (m.league ? ' · ' + m.league : '') }); } catch (e) {}
    const box = $('mwAlertes'); if (!box) return;
    const card = matchsEl('div', 'mw-goal', ''); card.append(matchsEl('div', 'g-t', '⚽ BUT !  ' + texte.toUpperCase()));
-   const sc = matchsEl('div', 'g-s', ''); sc.append(m.home + '  '); const em = matchsEl('em', '', score); sc.append(em); sc.append('  ' + m.away); card.append(sc);
+   const sc = matchsEl('div', 'g-s', ''); sc.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'; const lh = logoEq(m.homeLogo, 34), la = logoEq(m.awayLogo, 34); if (lh) sc.append(lh); sc.append(m.home); const em = matchsEl('em', '', score); sc.append(em); sc.append(m.away); if (la) sc.append(la); card.append(sc);
    if (m.league) card.append(matchsEl('div', 'g-l', m.league));
    const row = matchsEl('div', 'g-b', ''), go = matchsEl('button', '', '▶ Regarder'), x = matchsEl('button', 'x', 'Fermer'); go.type = x.type = 'button';
    const fin = () => card.remove();
@@ -4409,7 +4410,7 @@ function renderResume() {
    const items = [...alerteDonnees.filter(m => m.status === 'live'), ...alerteDonnees.filter(m => m.status === 'upcoming').sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))];
    if (!ok || !items.length) { bar.hidden = true; document.body.classList.remove('has-ticker'); return; }
    bar.hidden = false; track.replaceChildren();
-   const un = () => { const f = document.createDocumentFragment(); for (const m of items) { const it = matchsEl('span', 'tk-item', ''); if (m.status === 'live') { it.append(matchsEl('span', 'tk-live', '● EN DIRECT'), m.home + ' '); it.append(matchsEl('b', '', (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')), ' ' + m.away); } else { it.append(matchsEl('b', '', '⏰ ' + (m.time || '—')), m.home + ' vs ' + m.away); } if (m.league) it.append('· ' + m.league); if (m.channel) it.append('· 📺 ' + m.channel); f.appendChild(it); } return f; };
+   const un = () => { const f = document.createDocumentFragment(); for (const m of items) { const it = matchsEl('span', 'tk-item', ''); const l1 = logoEq(m.homeLogo, 20), l2 = logoEq(m.awayLogo, 20); if (m.status === 'live') { it.append(matchsEl('span', 'tk-live', '● EN DIRECT')); if (l1) it.append(l1); it.append(m.home + ' '); it.append(matchsEl('b', '', (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')), ' ' + m.away); if (l2) it.append(l2); } else { it.append(matchsEl('b', '', '⏰ ' + (m.time || '—'))); if (l1) it.append(l1); it.append(m.home + ' vs ' + m.away); if (l2) it.append(l2); } if (m.league) it.append('· ' + m.league); if (m.channel) it.append('· 📺 ' + m.channel); f.appendChild(it); } return f; };
    track.append(un(), un()); // contenu doublé : défilement sans coupure
    requestAnimationFrame(() => { const w = track.scrollWidth / 2; track.style.setProperty('--tk-dur', Math.max(30, Math.round(w / 70)) + 's'); });
    $('mwAlertBtn').textContent = alerteActive() ? '🔔 Alertes de but : OUI' : '🔕 Alertes de but : NON';
