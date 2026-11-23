@@ -1,9 +1,15 @@
 // Matchs en direct pour Lecteur Pro : lit la liste publique de Kooralive et trouve l'adresse du lecteur vidéo seul,
 // afin d'afficher uniquement la vidéo en plein écran (sans les menus et bandeaux du site).
 // Aucune donnée personnelle, aucun secret. Seules les adresses de la liste Kooralive sont acceptées.
-const SITE = "https://kooralive.la/";
+// Sources de matchs : la première (Kooralive) est prioritaire ; les suivantes ajoutent les matchs qu'elle n'a pas.
+// Pour ajouter un site de la même famille : une ligne ici + son nom d'hôte dans PAGE_HOSTS.
+const SOURCES = [
+  { id: "kooralive", site: "https://kooralive.la/", tz: "Asia/Riyadh" },
+  { id: "live-sport-tv", site: "https://live-sport-tv.net/", tz: "Asia/Riyadh" },
+  { id: "live24sport", site: "https://live24sport.net/", tz: "Africa/Cairo" } // heures du Caire
+];
 const DAYS = { yesterday: "matches-yesterday", today: "matches-today", tomorrow: "matches-tomorrow" };
-const PAGE_HOSTS = /(^|\.)(pinkshooters\.com|kooralive\.la)$/i;
+const PAGE_HOSTS = /(^|\.)(pinkshooters\.com|kooralive\.la|live-sport-tv\.net|mkooraa\.com|kooooraah1\.com|tvkoraa\.com|shootinggames1\.com|pandab-hd\.com)$/i;
 
 const HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
@@ -42,7 +48,7 @@ function classifyStatus(classes, state) {
 const CL = (n) => 'class=["\']?' + n + '["\']?(?:\\s[^>]*)?>';
 const textOf = (re, s) => decode(firstMatch(re, s));
 
-export function parseMatches(html) {
+export function parseMatches(html, source = "kooralive") {
   const out = [];
   for (const part of html.split(/<div class=["']?AY_Match/).slice(1)) {
     const cls = firstMatch(/^([^"'>]*)/, part);
@@ -58,9 +64,10 @@ export function parseMatches(html) {
     const info = [...part.matchAll(/<li><span>([\s\S]*?)<\/span><\/li>/g)].map(m => decode(m[1]));
     const a = /<a href=["']?([^"'\s>]+)["']?[^>]*>\s*<div class=["']?MT_Mask/.exec(part);
     let link = a ? safeUrl(decode(a[1]), PAGE_HOSTS) : "";
+    if (link) { try { if (new URL(link).pathname === "/") link = ""; } catch (e) { link = ""; } } // adresse d'accueil = pas de diffusion
     const t1 = team(1), t2 = team(2);
     if (!t1.name || !t2.name) continue;
-    if (!slugOf(link)) { // pas de lien précis : on déduit la chaîne beIN à partir de son nom
+    if (!slugOf(link) && source === "kooralive") { // pas de lien précis : on déduit la chaîne beIN à partir de son nom
       const slug = beinSlug(info[0]);
       link = slug ? "https://22.pinkshooters.com/" + slug : "";
     }
@@ -71,7 +78,7 @@ export function parseMatches(html) {
       homeGoals: goals[0] || "", awayGoals: goals[1] || "",
       state: textOf(new RegExp(CL("MT_Stat") + "([\\s\\S]*?)</div>"), part),
       status: /live|started|playing/i.test(cls) && !/not-started|soon/i.test(cls) ? "live" : /finish|ended/i.test(cls) ? "finished" : "upcoming",
-      channel: info[0] || "", commentator: info[1] || "", league: info[2] || "", link, slug: slugOf(link)
+      channel: info[0] || "", commentator: info[1] || "", league: info[2] || textOf(new RegExp(CL("TourName") + "([\\s\\S]*?)</div>"), part), link, slug: slugOf(link), source
     });
   }
   return out;
@@ -90,6 +97,47 @@ export function parsePlayer(html, pageUrl) {
   const seen = new Set(), list = [];
   for (const s of servers) if (!seen.has(s.n)) { seen.add(s.n); list.push(s); }
   return { playerUrl: player, servers: list.length ? list : Array.from({ length: 5 }, (_, i) => ({ n: i + 1, label: String(i + 1) })) };
+}
+
+// Chaque site affiche l'heure dans son fuseau (Riyad ou Le Caire) : on ramène tout à l'heure de Riyad (UTC+3),
+// que le lecteur convertit ensuite à l'heure de l'appareil.
+function decalageMin(tz) {
+  try {
+    const d = new Date(), p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(d).map(x => [x.type, x.value]));
+    return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(d.getTime() / 60000) * 60000) / 60000);
+  } catch (e) { return 180; }
+}
+export function heureRiyad(txt, tz) {
+  const m = String(txt || "").trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/); if (!m) return txt || "";
+  let h = +m[1]; const mi = +m[2], ap = (m[3] || "").toLowerCase();
+  if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0;
+  const delta = 180 - decalageMin(tz); if (!delta) return txt;
+  const t = (((h * 60 + mi + delta) % 1440) + 1440) % 1440, hh = Math.floor(t / 60), mm = t % 60;
+  return String(hh % 12 || 12).padStart(2, "0") + ":" + String(mm).padStart(2, "0") + " " + (hh >= 12 ? "PM" : "AM");
+}
+const INCONNU = /^(غير معروف|غير مدرج|unknown)$/i;
+
+// Même match sur deux sites : on compare les noms des équipes sans accents ni variantes de lettres arabes.
+const normNom = (n) => String(n || "").normalize("NFKD").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/[ىئ]/g, "ي").replace(/ؤ/g, "و")
+  .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const cleCouple = (m) => normNom(m.home) + "|" + normNom(m.away);
+export function fusionner(listes) { // listes[0] = source prioritaire
+  const out = [], index = new Map();
+  for (const liste of listes) for (const m of liste) {
+    const k = cleCouple(m); let deja = index.get(k);
+    if (!deja) { // noms plus courts d'un site à l'autre (« إسبانيا » / « إسبانيا تحت 17 ») : l'un contient l'autre, pour les deux équipes
+      const h = normNom(m.home), a = normNom(m.away), proche = (x, y) => x && y && (x.includes(y) || y.includes(x));
+      deja = out.find(o => proche(normNom(o.home), h) && proche(normNom(o.away), a));
+    }
+    if (!deja) { index.set(k, m); out.push(m); continue; }
+    // doublon : la source prioritaire garde la main ; on complète seulement ce qui lui manque
+    if (!deja.link && m.link) { deja.link = m.link; deja.slug = m.slug; deja.source = m.source; }
+    else if (m.link && m.link !== deja.link) deja.alt = m.link; // lien de secours
+    if (!deja.league && m.league) deja.league = m.league;
+    if (!deja.homeLogo && m.homeLogo) deja.homeLogo = m.homeLogo;
+    if (!deja.awayLogo && m.awayLogo) deja.awayLogo = m.awayLogo;
+  }
+  return out;
 }
 
 async function cached(request, ttl, produce) {
@@ -131,9 +179,13 @@ export default {
         const day = DAYS[url.searchParams.get("day") || "today"];
         if (!day) return reply({ error: "Jour invalide." }, 400);
         return await cached(request, 15, async () => {
-          const r = await fetch(SITE + day + "/", { headers: HEADERS });
-          if (!r.ok) return reply({ error: "Kooralive indisponible (" + r.status + ")." }, 502);
-          const matches = parseMatches(await r.text());
+          const res = await Promise.allSettled(SOURCES.map(async (src) => {
+            const r = await fetch(src.site + day + "/", { headers: HEADERS });
+            if (!r.ok) throw new Error(src.id + " " + r.status);
+            return parseMatches(await r.text(), src.id).map(m => ({ ...m, time: heureRiyad(m.time, src.tz), channel: INCONNU.test(m.channel) ? "" : m.channel, commentator: INCONNU.test(m.commentator) ? "" : m.commentator }));
+          }));
+          if (res[0].status !== "fulfilled" && !res.some(x => x.status === "fulfilled")) return reply({ error: "Sites de matchs indisponibles." }, 502);
+          const matches = fusionner(res.map(x => x.status === "fulfilled" ? x.value : []));
           return reply({ day: url.searchParams.get("day") || "today", matches, updatedAt: new Date().toISOString() }, 200, 15);
         });
       }

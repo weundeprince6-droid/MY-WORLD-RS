@@ -4602,10 +4602,16 @@ function renderResume() {
    $('mpServers').replaceChildren();
    const msg = $('matchsMsg'); msg.textContent = 'Ouverture du lecteur…'; msg.hidden = false; matchsMontrerBarre(4500);
    try {
-     const j = await matchsFetch('player?u=' + encodeURIComponent(m.link));
-     matchsInfo = j; const box = $('mpServers');
-     j.servers.forEach(s => { const b = matchsEl('button', '', 'Serveur ' + s.n); b.type = 'button'; b.dataset.n = s.n; b.title = s.label || ''; b.addEventListener('click', () => matchsServeur(s.n)); box.appendChild(b); });
-     matchsServeur(0);
+     // Plusieurs sources : Kooralive d'abord ; si elle échoue (ou si on le demande), la source de secours du même match.
+     const charger = async (lien) => {
+       const j = await matchsFetch('player?u=' + encodeURIComponent(lien));
+       matchsInfo = j; const box = $('mpServers'); box.replaceChildren();
+       j.servers.forEach(s => { const b = matchsEl('button', '', 'Serveur ' + s.n); b.type = 'button'; b.dataset.n = s.n; b.title = s.label || ''; b.addEventListener('click', () => matchsServeur(s.n)); box.appendChild(b); });
+       if (m.alt && m.alt !== lien) { const b = matchsEl('button', '', '↻ Autre source'); b.type = 'button'; b.addEventListener('click', async () => { try { await charger(m.alt); } catch (e2) { msg.textContent = 'Autre source indisponible (' + (e2.message || 'erreur') + ').'; msg.hidden = false; matchsMontrerBarre(4500); } }); box.appendChild(b); }
+       else if (m.alt && lien === m.alt) { const b = matchsEl('button', '', '↻ Source principale'); b.type = 'button'; b.addEventListener('click', () => charger(m.link)); box.appendChild(b); }
+       matchsServeur(0);
+     };
+     try { await charger(m.link); } catch (e1) { if (m.alt) await charger(m.alt); else throw e1; }
    } catch (e) {
      msg.textContent = 'Le lecteur de ce match ne s’ouvre pas (' + (e.message || 'erreur') + ').\nLes ouvertures vers le navigateur sont bloquées. Essayez un autre serveur ou un autre match.'; msg.hidden = false; matchsMontrerBarre(0);
    }
