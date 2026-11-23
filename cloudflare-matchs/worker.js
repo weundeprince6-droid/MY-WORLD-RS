@@ -134,6 +134,21 @@ const INCONNU = /^(غير معروف|غير مدرج|unknown)$/i;
 const normNom = (n) => String(n || "").normalize("NFKD").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/[ىئ]/g, "ي").replace(/ؤ/g, "و")
   .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 const cleCouple = (m) => normNom(m.home) + "|" + normNom(m.away);
+const beinNumero = (channel) => {
+  const s = String(channel || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9\\s]/g, " ");
+  if (!/bein\\s*(?:sports?)?/.test(s)) return 99;
+  const m = s.match(/bein\\s*(?:sports?)?\\s*(?:hd\\s*)?(?:xtra\\s*)?(?:channel\\s*)?(\\d{1,2})/);
+  const n = m ? Number(m[1]) : 99;
+  return n >= 1 && n <= 9 ? n : 99;
+};
+const minuteMatch = (time) => {
+  const m = String(time || "").trim().match(/^(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$/i);
+  if (!m) return 9999;
+  let h = Number(m[1]) % 12;
+  if ((m[3] || "").toUpperCase() === "PM") h += 12;
+  return h * 60 + Number(m[2]);
+};
+
 export function fusionner(listes) { // listes[0] = source prioritaire
   const out = [], index = new Map();
   for (const liste of listes) for (const m of liste) {
@@ -146,10 +161,19 @@ export function fusionner(listes) { // listes[0] = source prioritaire
     // doublon : la source prioritaire garde la main ; on complète seulement ce qui lui manque
     if (!deja.link && m.link) { deja.link = m.link; deja.slug = m.slug; deja.source = m.source; }
     else if (m.link && m.link !== deja.link) deja.alt = m.link; // lien de secours
+    // Si un autre site fournit une chaîne beIN SPORTS 1 à 9, on privilégie ce flux.
+    const prioriteActuelle = beinNumero(deja.channel), prioriteNouvelle = beinNumero(m.channel);
+    if (prioriteNouvelle < prioriteActuelle) {
+      deja.channel = m.channel;
+      if (m.link) { deja.link = m.link; deja.slug = m.slug; deja.source = m.source; }
+    } else if (!deja.channel && m.channel) deja.channel = m.channel;
+    if (!deja.link && m.link) { deja.link = m.link; deja.slug = m.slug; deja.source = m.source; }
     if (!deja.league && m.league) deja.league = m.league;
     if (!deja.homeLogo && m.homeLogo) deja.homeLogo = m.homeLogo;
     if (!deja.awayLogo && m.awayLogo) deja.awayLogo = m.awayLogo;
   }
+  // Ordre principal : heure du coup d'envoi ; à heure égale, beIN SPORTS 1 à 9 d'abord.
+  out.sort((a, b) => minuteMatch(a.time) - minuteMatch(b.time) || beinNumero(a.channel) - beinNumero(b.channel));
   return out;
 }
 
