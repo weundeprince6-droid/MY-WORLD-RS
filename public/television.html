@@ -4467,12 +4467,28 @@ function renderResume() {
    // Si aucune correspondance fiable n'existe, conserver le nom fourni plutôt que produire une translittération erronée.
    return known||raw;
  }
+ // Les heures de Kooralive sont en heure de Riyad (UTC+3, « بتوقيت الرياض ») : on les convertit à l'heure de cet appareil.
+ function matchsInstant(txt, jour) {
+   const m = String(txt || '').trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/); if (!m) return null;
+   let h = parseInt(m[1], 10); const mi = parseInt(m[2], 10), ap = (m[3] || '').toLowerCase();
+   if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; if (h > 23 || mi > 59) return null;
+   const r = new Date(Date.now() + 3 * 3600000); // « maintenant » vu de Riyad
+   const dec = jour === 'tomorrow' ? 1 : jour === 'yesterday' ? -1 : 0;
+   return Date.UTC(r.getUTCFullYear(), r.getUTCMonth(), r.getUTCDate() + dec, h - 3, mi);
+ }
+ function matchsHeureLocale(txt, jour) {
+   const t = matchsInstant(txt, jour); if (t === null) return txt || '—';
+   const d = new Date(t), hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+   const auj = new Date(); const jours = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(auj.getFullYear(), auj.getMonth(), auj.getDate())) / 86400000);
+   const voulu = jour === 'tomorrow' ? 1 : jour === 'yesterday' ? -1 : 0;
+   return jours === voulu ? hh : hh + (jours > voulu ? ' (+1 j)' : ' (−1 j)');
+ }
  function matchsCarte(m) {
    const c = matchsEl('button', 'mcard'); c.type = 'button'; if (!m.link) c.disabled = true;
    const row = matchsEl('div', 'mrow');
    const eq = (nom, logo) => { nom=matchsNomAnglais(nom, logo); const t = matchsEl('div', 'mteam'); if (logo) { const i = document.createElement('img'); i.src = logo; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.style.visibility = 'hidden'; }; t.appendChild(i); } const n = matchsEl('span', '', nom); n.dir = 'auto'; t.appendChild(n); return t; };
    const mid = matchsEl('div', 'mmid');
-   if (m.status === 'upcoming') mid.append(m.time || '—'); else { mid.append((m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')); mid.appendChild(matchsEl('small', m.status === 'live' ? 'mlive' : '', m.state || (m.status === 'live' ? 'En direct' : 'Terminé'))); }
+   if (m.status === 'upcoming') mid.append(matchsHeureLocale(m.time, matchsJour)); else { mid.append((m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')); mid.appendChild(matchsEl('small', m.status === 'live' ? 'mlive' : '', m.state || (m.status === 'live' ? 'En direct' : 'Terminé'))); }
    row.append(eq(m.home, m.homeLogo), mid, eq(m.away, m.awayLogo)); c.appendChild(row);
    const meta = [m.league, m.channel && !/^غير/.test(m.channel) ? m.channel : ''].filter(Boolean).join(' · ');
    if (meta) { const x = matchsEl('div', 'mmeta', meta); x.dir = 'auto'; c.appendChild(x); }
@@ -4536,7 +4552,7 @@ function renderResume() {
        return holder;
      };
      const h=creerLogo(m.homeLogo,homeName);
-     const score=matchsEl('span','mnext-score',m.status==='upcoming'?(m.time||'À venir'):((m.homeGoals??'0')+' - '+(m.awayGoals??'0')));
+     const score=matchsEl('span','mnext-score',m.status==='upcoming'?(m.time?matchsHeureLocale(m.time,matchsJour):'À venir'):((m.homeGoals??'0')+' - '+(m.awayGoals??'0')));
      if(m.status==='live')score.appendChild(matchsEl('small','','EN DIRECT'));
      const a=creerLogo(m.awayLogo,awayName);
      b.append(h,score,a);b.addEventListener('click',()=>matchsOuvrir(m));list.appendChild(b);
@@ -4628,10 +4644,10 @@ function renderResume() {
  function bandeRendre() {
    const bar = $('mwTicker'), track = $('mwTickTrack'); if (!bar || !track) return;
    const ok = aboLire() && !bandeMasquee(); document.body.classList.toggle('has-ticker', !!ok && alerteDonnees.some(m => m.status !== 'finished')); 
-   const items = [...alerteDonnees.filter(m => m.status === 'live'), ...alerteDonnees.filter(m => m.status === 'upcoming').sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))];
+   const items = [...alerteDonnees.filter(m => m.status === 'live'), ...alerteDonnees.filter(m => m.status === 'upcoming').sort((a, b) => (matchsInstant(a.time, 'today') ?? 9e15) - (matchsInstant(b.time, 'today') ?? 9e15))];
    if (!ok || !items.length) { bar.hidden = true; document.body.classList.remove('has-ticker'); return; }
    bar.hidden = false; track.replaceChildren();
-   const un = () => { const f = document.createDocumentFragment(); for (const m of items) { const it = matchsEl('span', 'tk-item', ''); const l1 = logoEq(m.homeLogo, 22, m.home), l2 = logoEq(m.awayLogo, 22, m.away); if (m.status === 'live') { it.append(matchsEl('span', 'tk-live', '●'), l1, matchsEl('b', '', (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')), l2); } else { it.append(matchsEl('b', '', '⏰ ' + (m.time || '—')), l1, ' vs ', l2); } if (m.league) it.append('· ' + m.league); if (m.channel) it.append('· 📺 ' + m.channel); f.appendChild(it); } return f; };
+   const un = () => { const f = document.createDocumentFragment(); for (const m of items) { const it = matchsEl('span', 'tk-item', ''); const l1 = logoEq(m.homeLogo, 22, m.home), l2 = logoEq(m.awayLogo, 22, m.away); if (m.status === 'live') { it.append(matchsEl('span', 'tk-live', '●'), l1, matchsEl('b', '', (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')), l2); } else { it.append(matchsEl('b', '', '⏰ ' + matchsHeureLocale(m.time, 'today')), l1, ' vs ', l2); } if (m.league) it.append('· ' + m.league); if (m.channel) it.append('· 📺 ' + m.channel); f.appendChild(it); } return f; };
    track.append(un(), un()); // contenu doublé : défilement sans coupure
    requestAnimationFrame(() => { const w = track.scrollWidth / 2; track.style.setProperty('--tk-dur', Math.max(30, Math.round(w / 70)) + 's'); });
    $('mwAlertBtn').textContent = alerteActive() ? '🔔 Alertes de but : OUI' : '🔕 Alertes de but : NON';
@@ -4652,7 +4668,7 @@ function renderResume() {
    $('mwAlertBtn').textContent = on ? '🔔 Alertes de but : OUI' : '🔕 Alertes de but : NON';
  });
  $('mwTickClose')?.addEventListener('click', () => { try { localStorage.setItem(BANDE_KEY, '1'); } catch (e) {} bandeRendre(); });
- window.mwAlertePoll = alertePoll; // utilisé aussi par les tests
+ window.mwHeureLocale = matchsHeureLocale; window.mwAlertePoll = alertePoll; // utilisé aussi par les tests
  setTimeout(alerteDemarrer, 2500);
  function youtubeId(value) {
    try {
