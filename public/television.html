@@ -4545,7 +4545,40 @@ function renderResume() {
    return c;
  }
  let matchsLoadSeq = 0;
+
+ let matchsModeBasket = false;
+ function matchsCarteBasket(g) {
+   const c = matchsEl('div', 'mcard'); const row = matchsEl('div', 'mrow');
+   const eq = (nom, logo) => { const t = matchsEl('div', 'mteam'); if (logo) { const i = document.createElement('img'); i.src = logo; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.replaceWith(matchsEl('span', '', '🏀')); t.append(matchsEl('strong', '', nom)); }; t.appendChild(i); } else { t.append(matchsEl('span', '', '🏀'), matchsEl('strong', '', nom)); } return t; };
+   const mid = matchsEl('div', 'mmid');
+   if (g.status === 'upcoming') mid.append('À venir'); else { mid.append((g.homePts || '0') + ' - ' + (g.awayPts || '0')); mid.appendChild(matchsEl('small', g.status === 'live' ? 'mlive' : '', g.status === 'live' ? (g.state || 'EN DIRECT') + ' • DIRECT' : 'Terminé')); }
+   row.append(eq(g.home, g.homeLogo), mid, eq(g.away, g.awayLogo)); c.appendChild(row);
+   const q = (g.quarters || []).map(x => x.q + ' ' + x.v).join('  ·  ');
+   const meta = [g.league, q].filter(Boolean).join(' · '); if (meta) { const x = matchsEl('div', 'mmeta', meta); x.dir = 'auto'; c.appendChild(x); }
+   return c;
+ }
+ async function matchsBasketCharger() {
+   const seq = ++matchsLoadSeq, g = $('matchsGrid');
+   if (!aboLire()) { matchsBarreCompte(); matchsAfficherConnexion(); return; }
+   if (!g.querySelector('.mcard')) g.replaceChildren(matchsEl('div', 'mempty', 'Chargement des scores de basket…'));
+   try {
+     const j = await matchsFetch('basket');
+     if (seq !== matchsLoadSeq || !matchsModeBasket) return;
+     matchsBarreCompte();
+     const l = Array.isArray(j.games) ? j.games : [];
+     const ordre = { live: 0, upcoming: 1, finished: 2 };
+     l.sort((a, b) => ordre[a.status] - ordre[b.status]);
+     const nb = l.filter(x => x.status === 'live').length;
+     g.replaceChildren(matchsEl('div', 'mempty', nb ? '🏀 ' + nb + ' match(s) de basket en direct · scores actualisés automatiquement (pas de vidéo pour le basket)' : '🏀 Aucun match de basket en direct pour le moment · scores actualisés automatiquement'));
+     l.forEach(x => g.appendChild(matchsCarteBasket(x)));
+   } catch (e) {
+     if (seq !== matchsLoadSeq || !matchsModeBasket) return;
+     if (e.login) { matchsBarreCompte(); matchsAfficherConnexion(aboLire() ? '' : (e.message || '')); return; }
+     g.replaceChildren(matchsEl('div', 'mempty', e.premium ? e.message : 'Impossible de charger les scores de basket (' + (e.message || 'erreur') + ').'));
+   }
+ }
  async function matchsCharger() {
+   if (matchsModeBasket) return matchsBasketCharger();
    const seq = ++matchsLoadSeq, g = $('matchsGrid');
    if (!aboLire()) { matchsBarreCompte(); matchsAfficherConnexion(); return; }
    if (!matchsListeData.length && !($('aboForm') && $('aboForm').isConnected)) g.replaceChildren(matchsEl('div', 'mempty', 'Synchronisation des matchs en cours…'));
@@ -4592,7 +4625,7 @@ function renderResume() {
    });
    wrap.hidden=autres.length===0;
  }
- function matchsMontrerListe() { matchsVue('liste'); matchsCharger(); }
+ function matchsMontrerListe() { matchsModeBasket = false; matchsVue('liste'); matchsCharger(); }
  function matchsServeur(n) {
    if (!matchsInfo) return; $('matchsMsg').hidden = true;
    mpFrame.src = matchsInfo.playerUrl + (n ? '?serv=' + n : '');
@@ -4621,22 +4654,14 @@ function renderResume() {
  $('mpBack')?.addEventListener('click', () => { matchsQuitterPE(); matchsMontrerListe(); $('nowPlaying').textContent = '⚽ Matchs en direct'; });
  $('mpFS')?.addEventListener('click', () => { if (document.fullscreenElement === matchsPane) matchsQuitterPE(); else matchsPleinEcran(); });
  $('matchsPane')?.querySelectorAll('.mdays button').forEach(b => b.addEventListener('click', () => {
-   matchsJour = b.dataset.day; $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.toggle('on', x === b)); matchsListeData = []; matchsCharger();
+   matchsModeBasket = false; matchsJour = b.dataset.day; $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.toggle('on', x === b)); matchsListeData = []; matchsCharger();
  }));
  $('matchsRefresh')?.addEventListener('click', matchsCharger);
  $('matchsSite')?.addEventListener('click', () => { if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour utiliser le site complet.'); return; } matchsVue('site'); matchsFrame.src = 'https://kooralive.la/'; });
  $('matchsBasket')?.addEventListener('click', () => {
    if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour consulter le basketball.'); return; }
-   matchsVue('site'); matchsBasketActive = true;
-   $('mpTitle').textContent = '🏀 Basketball · Scores et matchs en direct';
-   const url = 'https://velkoora.com/basketball.php';
-   matchsFrame.src = url;
-   clearInterval(matchsBasketTimer);
-   // Actualise le tableau de scores sans intervention de l'abonné.
-   matchsBasketTimer = setInterval(() => {
-     if (!matchsBasketActive || document.visibilityState !== 'visible' || !matchsActive) return;
-     matchsFrame.src = url + '?_mw_refresh=' + Date.now();
-   }, 60000);
+   matchsModeBasket = true; matchsVue('liste'); $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.remove('on'));
+   $('nowPlaying').textContent = '🏀 Basketball en direct'; matchsBasketCharger();
  });
  $('matchsList')?.addEventListener('click', () => { matchsQuitterPE(); matchsMontrerListe(); });
  $('matchsFS')?.addEventListener('click', () => { if (document.fullscreenElement === matchsPane) matchsQuitterPE(); else matchsPleinEcran(); });

@@ -57,6 +57,27 @@ function classifyStatus(classes, state) {
   return "upcoming";
 }
 
+
+// Basket : tableau de scores de VelKoora (NBA, NCAA…). Pas de vidéo, seulement scores, logos et quart-temps.
+const BASKET_URL = "https://velkoora.com/basketball.php";
+export function parseBasket(html) {
+  const out = [], T = (x) => String(x || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
+  html = String(html).replace(/(class|href|src)=([^\s"'>]+)/g, '$1="$2"');
+  for (const grp of String(html).split('class="league-group"').slice(1)) {
+    const league = T((grp.match(/class="league-hd"[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
+    for (const card of grp.split('class="game-card').slice(1)) {
+      const side = (k) => { const b = (card.match(new RegExp('class="gteam ' + k + '"[^>]*>([\\s\\S]*?)</div>')) || [])[1] || ""; return { name: T(b), logo: (b.match(/<img[^>]+src="([^"]+)"/) || [])[1] || "" }; };
+      const h = side("home"), a = side("away"); if (!h.name || !a.name) continue;
+      const sc = T((card.match(/class="sc"[^>]*>([\s\S]*?)<\/div>/) || [])[1]).match(/(\d+)\s*-\s*(\d+)/);
+      const st = (card.match(/class="status ([a-z]+)"[^>]*>([\s\S]*?)<\/span>/) || []);
+      const status = st[1] === "live" ? "live" : st[1] === "ft" ? "finished" : "upcoming";
+      const quarters = [...card.matchAll(/class="qcol">([^<]*)<br>\s*<span class="qval">([^<]*)</g)].map(q => ({ q: T(q[1]), v: T(q[2]) })).filter(q => q.v && q.v !== "-");
+      out.push({ league, home: h.name, homeLogo: h.logo, away: a.name, awayLogo: a.logo, homePts: sc ? sc[1] : "", awayPts: sc ? sc[2] : "", status, state: T(st[2]).replace(/🔴/g, "").trim(), date: T((card.match(/vk-match-date-text"[^>]*>([^<]*)</) || [])[1]), quarters });
+    }
+  }
+  return out;
+}
+
 // La page peut arriver « compressée » (guillemets retirés : class=TM_Name) : on accepte les deux écritures.
 const CL = (n) => 'class=["\']?' + n + '["\']?(?:\\s[^>]*)?>';
 const textOf = (re, s) => decode(firstMatch(re, s));
@@ -208,7 +229,7 @@ export default {
     if (request.method !== "GET") return reply({ error: "Méthode non autorisée." }, 405);
     const url = new URL(request.url), route = url.pathname.replace(/^\/+|\/+$/g, "");
     try {
-      if (route === "matches" || route === "player") {
+      if (route === "matches" || route === "player" || route === "basket") {
         const refus = await premiumOuErreur(request, env);
         if (refus) return refus;
       }
@@ -224,6 +245,13 @@ export default {
           if (res[0].status !== "fulfilled" && !res.some(x => x.status === "fulfilled")) return reply({ error: "Sites de matchs indisponibles." }, 502);
           const matches = fusionner(res.map(x => x.status === "fulfilled" ? x.value : []));
           return reply({ day: url.searchParams.get("day") || "today", matches, updatedAt: new Date().toISOString() }, 200, 15);
+        });
+      }
+      if (route === "basket") {
+        return await cached(request, 15, async () => {
+          const r = await fetch(BASKET_URL, { headers: HEADERS });
+          if (!r.ok) return reply({ error: "Scores de basket indisponibles (" + r.status + ")." }, 502);
+          return reply({ games: parseBasket(await r.text()), updatedAt: new Date().toISOString() }, 200, 15);
         });
       }
       if (route === "player") {
