@@ -913,6 +913,7 @@ body.has-ticker.tv-fullscreen #stage{height:calc(100vh - 32px)}
 #matchsPane.vue-site #matchsFloat{display:flex}
 #matchsGrid{display:none;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;overflow:auto;align-content:start;flex:1;min-height:0;padding:2px}
 #matchsPane .mdays{display:inline-flex;gap:4px}
+#matchsPane .msports{display:inline-flex;gap:4px;margin-right:6px}#matchsPane .msports button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 #matchsPane .mdays button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .mcard{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text);cursor:pointer;text-align:center;font:inherit}
 .mcard:hover:not([disabled]){border-color:var(--accent);transform:translateY(-1px)}
@@ -1674,7 +1675,7 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
         </div>
       </section>
       <section id="matchsPane" class="vue-liste" hidden>
-        <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsToTv" type="button">📺 Retour à la TV</button><button id="matchsBack" type="button">← Mes fichiers</button><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button></div>
+        <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsToTv" type="button">📺 Retour à la TV</button><button id="matchsBack" type="button">← Mes fichiers</button><span class="msports" role="tablist"><button type="button" data-sport="foot" class="on">⚽ Foot</button><button type="button" data-sport="basket">🏀 Basket</button></span><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button></div>
         <p class="matchs-help" id="matchsHelp">Choisissez un match : seule la vidéo s’affiche, sans le site autour, et vous pouvez la mettre en plein écran. Les heures sont celles du site Kooralive. Si un match ne démarre pas, essayez un autre serveur ou « Site complet ».</p>
         <div id="matchsGrid" aria-live="polite"></div>
         <div id="matchsPlayer">
@@ -4429,6 +4430,9 @@ function renderResume() {
    c.append(o);
  }
  const matchsFrame = $('matchsFrame'), mpFrame = $('matchsPlayerFrame'), mpBar = $('matchsBar');
+ let matchsSport = 'foot';
+ const matchsEstBasket = (m) => /nba|wnba|basket|fiba|euroleague|euro\s?league|كرة السلة|السلة|يورو ?ليغ/i.test([m.league, m.home, m.away, m.channel].join(' '));
+ const matchsSportOk = (m) => matchsSport === 'basket' ? matchsEstBasket(m) : !matchsEstBasket(m);
  let matchsJour = 'today', matchsCourant = null, matchsInfo = null, matchsBarTimer = 0, matchsListeData = [];
  const matchsEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
  // Déplacer la liste des autres matchs sous les menus de la barre latérale.
@@ -4552,9 +4556,10 @@ function renderResume() {
      if (seq !== matchsLoadSeq) return;
      matchsBarreCompte();
      matchsListeData = Array.isArray(j.matches) ? j.matches : [];
-     const directs = matchsListeData.filter(m => m && m.status === 'live');
+     const directs = matchsListeData.filter(m => m && m.status === 'live' && matchsSportOk(m));
      g.replaceChildren(matchsCarteWEBS());
-     if (!directs.length) g.appendChild(matchsEl('div', 'mempty', matchsJour === 'today' ? 'Aucun match actuellement signalé en direct par Kooralive. La liste se resynchronise automatiquement.' : 'Aucun match en direct pour ce jour.'));
+     if (!directs.length && matchsSport === 'basket') { const d = matchsEl('div', 'mempty', 'Aucun match de basket signalé en direct pour ce jour. '); const bt = matchsEl('button', '', '🏀 Ouvrir « Basket en direct » (TV)'); bt.type = 'button'; bt.addEventListener('click', () => { $('matchsToTv')?.click(); setTimeout(() => $('tvStations')?.querySelector('[data-tv-station="sportbasket"]')?.click(), 300); }); d.appendChild(bt); g.appendChild(d); }
+     else if (!directs.length) g.appendChild(matchsEl('div', 'mempty', matchsJour === 'today' ? 'Aucun match actuellement signalé en direct par Kooralive. La liste se resynchronise automatiquement.' : 'Aucun match en direct pour ce jour.'));
      directs.forEach(m => g.appendChild(matchsCarte(m)));
      matchsProchainsAfficher();
    } catch (e) {
@@ -4569,7 +4574,7 @@ function renderResume() {
    const wrap=$('matchsNext'), list=$('matchsNextList');
    if(!wrap||!list)return;
    list.replaceChildren();
-   const autres=matchsListeData.filter(m=>m && m.link && m.status!=='finished' && !(matchsCourant && (m.link===matchsCourant.link || (m.home===matchsCourant.home && m.away===matchsCourant.away))));
+   const autres=matchsListeData.filter(m=>m && m.link && matchsSportOk(m) && m.status!=='finished' && !(matchsCourant && (m.link===matchsCourant.link || (m.home===matchsCourant.home && m.away===matchsCourant.away))));
    autres.slice(0,10).forEach(m=>{
      const homeName=matchsNomAnglais(m.home,m.homeLogo), awayName=matchsNomAnglais(m.away,m.awayLogo);
      const b=matchsEl('button','mnext-card');b.type='button';b.title=homeName+' – '+awayName;
@@ -4622,6 +4627,7 @@ function renderResume() {
    matchsJour = b.dataset.day; $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.toggle('on', x === b)); matchsListeData = []; matchsCharger();
  }));
  $('matchsRefresh')?.addEventListener('click', matchsCharger);
+ $('matchsPane')?.querySelectorAll('.msports button').forEach(b => b.addEventListener('click', () => { matchsSport = b.dataset.sport; $('matchsPane').querySelectorAll('.msports button').forEach(x => x.classList.toggle('on', x === b)); matchsCharger(); }));
  $('matchsSite')?.addEventListener('click', () => { if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour utiliser le site complet.'); return; } matchsVue('site'); matchsFrame.src = 'https://kooralive.la/'; });
  $('matchsList')?.addEventListener('click', () => { matchsQuitterPE(); matchsMontrerListe(); });
  $('matchsFS')?.addEventListener('click', () => { if (document.fullscreenElement === matchsPane) matchsQuitterPE(); else matchsPleinEcran(); });
