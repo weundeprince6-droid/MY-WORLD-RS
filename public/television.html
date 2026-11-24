@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Lecteur Pro</title>
 <style>
-:root{--bg:#14141a;--panel:#1c1c25;--panel2:#252532;--text:#ececf3;--muted:#8d8da3;--accent:#16815f;--accent2:#52c49a;--border:#2f2f3f}
-body.light{--bg:#f1f2f7;--panel:#fff;--panel2:#e8e9f2;--text:#1c1c28;--muted:#66677c;--accent:#087a4b;--accent2:#54d69a;--border:#d4d5e2}
+:root{--bg:#08121d;--panel:#0e1d2d;--panel2:#15293d;--text:#e8f1fa;--muted:#8ea5bd;--accent:#1479b8;--accent2:#4cc9f0;--border:#22425f} /* thème « Midnight Ocean » */
+body.light{--bg:#f1f2f7;--panel:#fff;--panel2:#e8e9f2;--text:#1c1c28;--muted:#66677c;--accent:#0b6fa8;--accent2:#3aa6d8;--border:#d4d5e2}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden}
@@ -279,7 +279,7 @@ body.tv-fullscreen #viewer #tvPane{position:absolute;inset:0;width:100%;height:1
 #tvPane .tv-side-title{display:flex;align-items:center;gap:12px;color:#f5bd43;font-size:22px;padding:3px 5px}
 #tvPane .tv-side-title span{font-size:27px}
 #tvPane #tvSearch{width:100%;padding:12px 13px;border-radius:10px;background:#111927;border:1px solid #354258;color:#fff;font-size:14px}
-#tvPane .tv-matchs-btn{width:100%;padding:11px 10px;margin:0 0 9px;background:linear-gradient(135deg,#1f9d63,#177a4d);color:#fff;border:0;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer}#tvPane .tv-matchs-btn:hover{filter:brightness(1.1)}
+#tvPane .tv-matchs-btn{width:100%;padding:11px 10px;margin:0 0 9px;background:linear-gradient(135deg,#1479b8,#0d5d94);color:#fff;border:0;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer}#tvPane .tv-matchs-btn:hover{filter:brightness(1.1)}
 #tvPane .tv-side-filters{display:flex;gap:9px}
 #tvPane .tv-side-filters select,#tvPane .tv-side-filters button{flex:1;min-width:0;padding:10px 9px;background:#141e2d;color:#f4f6fb;border:1px solid #354258;border-radius:10px;font-size:12px}
 #tvPane .tv-side-filters button{flex:0 0 112px}
@@ -412,8 +412,8 @@ table.keys{width:100%;border-collapse:collapse}table.keys td{padding:3px 4px;bor
 
 
 /* ===== Trois thèmes du lecteur : clair, sombre et doré ===== */
-:root{--bg:#10151d;--panel:#171f2b;--panel2:#222d3b;--text:#edf1f7;--muted:#a6b0bf;--accent:#238b68;--accent2:#62c69d;--border:#354253}
-body.light{--bg:#f1f3f7;--panel:#fff;--panel2:#e8ebf1;--text:#202635;--muted:#687386;--accent:#167c58;--accent2:#52b98c;--border:#d5dbe5}
+:root{--bg:#08121d;--panel:#0e1d2d;--panel2:#15293d;--text:#e8f1fa;--muted:#8ea5bd;--accent:#1479b8;--accent2:#4cc9f0;--border:#22425f}
+body.light{--bg:#f1f3f7;--panel:#fff;--panel2:#e8ebf1;--text:#202635;--muted:#687386;--accent:#0b6fa8;--accent2:#3aa6d8;--border:#d5dbe5}
 body.gold{--bg:#0b0d10;--panel:#111417;--panel2:#1b2025;--text:#f7f0df;--muted:#c1ad83;--accent:#c99b43;--accent2:#edca79;--border:#6d542b}
 body{background:var(--bg)!important;color:var(--text)!important}
 #app,#sidebar,#stage,#controls,#panel{background:var(--panel)!important;color:var(--text)!important;border-color:var(--border)!important}
@@ -675,7 +675,7 @@ body.tv-fullscreen #titleBar,body.tv-fullscreen #controls{display:none!important
 body.tv-fullscreen #viewer #tvPane{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;gap:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important}
 #mwTicker{position:fixed;left:0;right:0;bottom:0;height:32px;z-index:9000;display:flex;align-items:center;background:#050608;border-top:1px solid #2a3446;color:#e8eef9;font-size:13px}
 #mwTicker[hidden]{display:none!important}
-#mwTicker .tk-label{flex:0 0 auto;padding:0 12px;height:100%;display:flex;align-items:center;background:#1f9d63;color:#fff;font-weight:800;font-size:12px;letter-spacing:.4px}
+#mwTicker .tk-label{flex:0 0 auto;padding:0 12px;height:100%;display:flex;align-items:center;background:#1479b8;color:#fff;font-weight:800;font-size:12px;letter-spacing:.4px}
 #mwTicker .tk-view{flex:1;min-width:0;overflow:hidden;position:relative;height:100%}
 #mwTicker .tk-track{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;animation:mwTick var(--tk-dur,60s) linear infinite;will-change:transform}
 #mwTicker:hover .tk-track{animation-play-state:paused}
@@ -690,7 +690,7 @@ body.has-ticker.tv-fullscreen #stage{height:calc(100vh - 32px)}
 .mw-goal .g-t{font-size:12px;font-weight:900;letter-spacing:1px;color:#ffd166}
 .mw-goal .g-s{font-size:19px;font-weight:900;margin:4px 0}.mw-goal .g-s em{font-style:normal;color:#ffd166}
 .mw-goal .g-l{font-size:12px;color:#a9c9b8}
-.mw-goal .g-b{margin-top:9px;display:flex;gap:8px}.mw-goal button{padding:7px 12px;border-radius:9px;border:0;background:#1f9d63;color:#fff;font-weight:800;cursor:pointer}.mw-goal button.x{background:#243344}
+.mw-goal .g-b{margin-top:9px;display:flex;gap:8px}.mw-goal button{padding:7px 12px;border-radius:9px;border:0;background:#1479b8;color:#fff;font-weight:800;cursor:pointer}.mw-goal button.x{background:#243344}
 @keyframes mwPop{from{transform:translateY(-14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 #tvGallery{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:#07090d;color:#fff}
 #tvGallery[hidden]{display:none!important}
@@ -698,16 +698,16 @@ body.has-ticker.tv-fullscreen #stage{height:calc(100vh - 32px)}
 #tvGallery .tg-top h2{margin:0;font-size:20px;flex:1;min-width:160px}
 #tvGallery .tg-top input{padding:10px 12px;border-radius:10px;border:1px solid #354258;background:#141e2d;color:#fff;min-width:200px;font-size:14px}
 #tvGallery .tg-top button{padding:10px 14px;border-radius:10px;border:1px solid #354258;background:#141e2d;color:#fff;font-weight:700;cursor:pointer;font-size:13px}
-#tvGallery .tg-top button.go{background:linear-gradient(135deg,#1f9d63,#177a4d);border:0}
+#tvGallery .tg-top button.go{background:linear-gradient(135deg,#1479b8,#0d5d94);border:0}
 #tvGallery .tg-chips{display:flex;gap:8px;overflow-x:auto;padding:12px 22px;border-bottom:1px solid #151b26;scrollbar-width:thin}
 #tvGallery .tg-chips button{flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid #354258;background:#10161f;color:#cfd8e6;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
-#tvGallery .tg-chips button.on{background:#e5b84a;color:#1a1300;border-color:#e5b84a}
+#tvGallery .tg-chips button.on{background:#4cc9f0;color:#06202f;border-color:#4cc9f0}
 #tvGallery .tg-body{flex:1;min-height:0;overflow:auto;padding:6px 22px 40px}
 #tvGallery .tg-sec h3{margin:22px 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
 #tvGallery .tg-sec h3 small{color:#8fa0b8;font-weight:600}
 #tvGallery .tg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 #tvGallery .tg-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:112px;padding:14px;border-radius:14px;border:1px solid #263247;background:linear-gradient(160deg,#16202f,#0d131c);color:#fff;text-align:left;cursor:pointer;font:inherit}
-#tvGallery .tg-card:hover,#tvGallery .tg-card:focus-visible{border-color:#e5b84a;transform:translateY(-2px);outline:0}
+#tvGallery .tg-card:hover,#tvGallery .tg-card:focus-visible{border-color:#4cc9f0;transform:translateY(-2px);outline:0}
 #tvGallery .tg-card.active{border-color:#1fbf75;box-shadow:0 0 0 2px #1fbf7555}
 #tvGallery .tg-flag{font-size:30px;line-height:1}
 #tvGallery .tg-name{font-weight:800;font-size:14px;line-height:1.25;word-break:break-word}
@@ -1214,12 +1214,12 @@ html,body{min-width:0;min-height:100%;margin:0}
 
 /* ===== Lecteur Pro — interface cinéma moderne (inspiration IPTV Smarters / TiviMate) ===== */
 :root{
-  --bg:#080d16;--panel:#101a27;--panel2:#172638;--text:#f3f7fb;
-  --muted:#9aabbd;--accent:#13b981;--accent2:#36a5ff;--border:#26384b;
+  --bg:#08121d;--panel:#0e1d2d;--panel2:#15293d;--text:#e8f1fa;
+  --muted:#8ea5bd;--accent:#1479b8;--accent2:#4cc9f0;--border:#22425f;
 }
 body.light{
   --bg:#edf3f7;--panel:#ffffff;--panel2:#e5eef4;--text:#142435;
-  --muted:#607487;--accent:#079b69;--accent2:#1679d2;--border:#cbd9e4;
+  --muted:#607487;--accent:#0b6fa8;--accent2:#1679d2;--border:#cbd9e4;
 }
 body{background:var(--bg);font-family:Inter,"Segoe UI",system-ui,sans-serif}
 button,select{transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
@@ -1228,7 +1228,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 /* Accueil : grille de rubriques uniquement, plein écran, sans statistiques */
 #app.reader-home{
   background:
-    radial-gradient(ellipse at 12% 8%,rgba(19,185,129,.16),transparent 38%),
+    radial-gradient(ellipse at 12% 8%,rgba(20,121,184,.16),transparent 38%),
     radial-gradient(ellipse at 88% 88%,rgba(54,165,255,.13),transparent 40%),
     var(--bg);
 }
@@ -1264,21 +1264,21 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 }
 #app.reader-home #tabs button:after{
   content:"";position:absolute;z-index:-1;width:150px;height:150px;border-radius:50%;
-  right:-55px;bottom:-85px;background:radial-gradient(circle,rgba(19,185,129,.2),transparent 68%);
+  right:-55px;bottom:-85px;background:radial-gradient(circle,rgba(20,121,184,.2),transparent 68%);
   pointer-events:none
 }
 #app.reader-home #tabs button:hover{
   transform:translateY(-4px)!important;border-color:var(--accent)!important;
-  box-shadow:0 18px 38px rgba(0,0,0,.28),0 0 0 1px rgba(19,185,129,.12)!important
+  box-shadow:0 18px 38px rgba(0,0,0,.28),0 0 0 1px rgba(20,121,184,.12)!important
 }
 #app.reader-home #tabs button.active{border-color:var(--accent)!important;background:var(--panel2)!important;color:var(--accent)!important}
 #app.reader-home #offresTab{
-  background:linear-gradient(120deg,#087c58,#0c9d78 55%,#176fb2)!important;
+  background:linear-gradient(120deg,#0b5a8c,#1479b8 55%,#22b8e6)!important;
   color:#fff!important;border-color:transparent!important;
-  box-shadow:0 14px 34px rgba(7,139,100,.24)!important
+  box-shadow:0 14px 34px rgba(20,121,184,.24)!important
 }
 #app.reader-home #offresTab:after{background:radial-gradient(circle,rgba(255,255,255,.2),transparent 70%)}
-#app.reader-home #offresTab:hover{box-shadow:0 18px 40px rgba(7,139,100,.34)!important}
+#app.reader-home #offresTab:hover{box-shadow:0 18px 40px rgba(20,121,184,.34)!important}
 
 /* Écran de lecture : navigation compacte, liste lisible et scène vidéo dominante */
 #sidebar:not(#app.reader-home #sidebar){
