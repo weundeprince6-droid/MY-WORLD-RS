@@ -4063,7 +4063,6 @@ function renderResume() {
     if (tvQuotaRefresh() > 0 && !tvQuotaBlocked) tvQuotaSessionStart = Date.now();
     document.body.classList.add('tv-fullscreen'); $('playlist').hidden = true; tvPane.hidden = false;
     $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === tvTab));
-    tvFilterList();
     tvLoadFree();
     // Au premier affichage, démarrer la chaîne par défaut. Aux retours suivants,
     // conserver le flux et la chaîne déjà sélectionnés sans relancer la vidéo.
@@ -4127,6 +4126,7 @@ function renderResume() {
       tvAddFree(cache.list); if (info) info.textContent = Object.values(tvStations).filter(x => x.free).length + ' chaînes gratuites hors YouTube ajoutées.'; tvFilterList(); return Promise.resolve();
     }
     if (info) info.textContent = 'Chargement des chaînes gratuites…';
+    tvFilterList();
     tvFreeLoading = Promise.allSettled(Object.entries(TV_FREE_SOURCES).map(async ([theme, url]) => {
       const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
       return tvParseFree(await r.text(), theme);
@@ -4144,17 +4144,24 @@ function renderResume() {
   const tvFavKey='myWorldTvFavorites';
   let tvFavorites=[]; try{tvFavorites=JSON.parse(localStorage.getItem(tvFavKey)||'[]')}catch(e){tvFavorites=[]}
   let tvOnlyFavorites=false;
+  const tvCollator=new Intl.Collator('fr',{sensitivity:'base'});
   function tvFilterList(){
     const search=($('tvSearch')?.value||'').trim().toLocaleLowerCase();
     const selected=$('tvCategoryFilter')?.value||'all';
     const categoryOf=station=>station.hls?station.category:station.category==='Swahili'?'Swahili':station.category==='Francophone'||station.category==='Francophones'?'Francophone':station.category==='Sport'?'Sport':station.category==='Congo'?'Congo':'English';
-    const entries=Object.entries(tvStations).sort((a,b)=>{const favA=tvFavorites.includes(a[0])?0:1,favB=tvFavorites.includes(b[0])?0:1;const bloqueA=/connect\.bein\.com/.test(a[1].official||'')?1:0,bloqueB=/connect\.bein\.com/.test(b[1].official||'')?1:0;return favA-favB||bloqueA-bloqueB||String(a[1].name).localeCompare(String(b[1].name),'fr',{sensitivity:'base'});}).filter(([key,station])=>{
+    let entries=Object.entries(tvStations).filter(([key,station])=>{
       const category=categoryOf(station);
       const matchesText=!search||(String(station.name||'')+' '+String(station.language||'')).toLocaleLowerCase().includes(search);
       const matchesCategory=selected==='all'||selected===category||selected==='Francophones'&&category==='Francophone';
       const matchesFavorite=!tvOnlyFavorites||tvFavorites.includes(key);
       return matchesText&&matchesCategory&&matchesFavorite;
     });
+    // Tri léger : clés calculées une seule fois, comparateur Intl réutilisé (le catalogue gratuit compte des milliers de chaînes).
+    const favSet=new Set(tvFavorites);
+    entries=entries.map(e=>[e[0],e[1],favSet.has(e[0])?0:1,/connect\.bein\.com/.test(e[1].official||'')?1:0,String(e[1].name||'')]).sort((a,b)=>a[2]-b[2]||a[3]-b[3]||tvCollator.compare(a[4],b[4])).map(e=>[e[0],e[1]]);
+    // Affichage limité : des milliers de cartes rendent le menu TV très lourd. La recherche, les filtres et la galerie donnent accès à tout.
+    const tvTotal=entries.length, tvCap=(search||selected!=='all'||tvOnlyFavorites)?400:150;
+    if(entries.length>tvCap)entries=entries.slice(0,tvCap);
     const flags={beinsports:'⚽',beinsportsnews:'📰',france24:'🇫🇷',euronews:'🌐',franceinfo:'🇫🇷',rdcdirect:'🇨🇩',rtnc:'🇨🇩',bonetv:'🇨🇩',digitalcongotv:'🇨🇩',tele50:'🇨🇩',antennea:'🇨🇩',topcongotv:'🇨🇩',okapitv:'🇨🇩',actualitecd:'🇨🇩',tv5monde:'🌍',tv5info:'🌍',africanewsfr:'🌍',rfi:'🌍',africanews_en:'🌍',citizentv:'🇰🇪',ntvkenya:'🇰🇪',ktnnews:'🇰🇪',tv47:'🇰🇪',channelten:'🇹🇿',azamtv:'🇹🇿',cloudstv:'🇹🇿',cnbcafrica:'🇿🇦',abcnews:'🇺🇸',redbull:'🏔️',sportfoot:'⚽',sportfr:'🇫🇷',sportbasket:'🏀',sportcombat:'🥊',sportauto:'🏎️',sportafrique:'🌍',olympics:'🏅',daznfoot:'⚽',skysportsnews:'🏆',nba:'🏀'};
     const list=$('tvStations');
     if(!list)return;
@@ -4162,6 +4169,7 @@ function renderResume() {
       const category=categoryOf(station),lang=station.hls?(String(station.language||'TV').slice(0,3).toUpperCase()):category==='English'?'EN':category==='Sport'?'SPORT':category==='Congo'?'RDC':category==='Swahili'?'SW':'FR';
       return '<div role="button" tabindex="0" class="tv-card'+(key===tvCurrentStationKey?' active':'')+(tvFavorites.includes(key)?' is-favorite':'')+'" data-tv-station="'+key+'"><span class="tv-card-flag">'+(flags[key]||(station.hls&&tvFlag(station.language))||'📺')+'</span><span class="tv-card-copy"><strong>'+station.name+'</strong><small>'+(station.hls?category:category==='English'?'News':category==='Sport'?'Sport':category==='Congo'?'RDC':category==='Swahili'?'Kiswahili':'Informations')+'</small></span><span class="tv-card-tag">'+lang+'</span><button class="tv-fav" type="button" data-tv-favorite="1" aria-label="Favori">'+(tvFavorites.includes(key)?'★':'☆')+'</button></div>';
     }).join('');
+    if(tvTotal>entries.length)list.insertAdjacentHTML('beforeend','<div class="tv-more-note" style="padding:10px;opacity:.75;font-size:12px">… '+(tvTotal-entries.length)+' autres chaînes : utilisez la recherche, un filtre ou « Galerie des chaînes ».</div>');
     list.style.display='flex';
     list.style.visibility='visible';
     list.style.opacity='1';
@@ -4177,7 +4185,7 @@ function renderResume() {
   const TV_RUB_LABEL = { Sport: '⚽ Sport', Congo: '🇨🇩 RDC', Francophone: '🇫🇷 Francophone', English: '🌐 English', Swahili: '🇰🇪 Swahili' };
   const tvRubrique = (st) => { const c = String(st.category || 'Autres'); return c === 'Francophones' ? 'Francophone' : c; };
   const tvRubLabel = (r) => TV_RUB_LABEL[r] || r;
-  let tvGalRub = 'all';
+  let tvGalRub = 'all'; const tvGalLimite = {};
   function tvGalleryRender() {
     const body = $('tvGalBody'), chips = $('tvGalChips'); if (!body || !chips) return;
     const q = ($('tvGalSearch')?.value || '').trim().toLocaleLowerCase();
@@ -4200,7 +4208,7 @@ function renderResume() {
       b.append(flag, div, fav); return b;
     };
     body.replaceChildren();
-    const section = (title, entries) => { const sec = document.createElement('section'); sec.className = 'tg-sec'; const h = document.createElement('h3'); h.append(title); const sm = document.createElement('small'); sm.textContent = entries.length + ' chaînes'; h.appendChild(sm); const g = document.createElement('div'); g.className = 'tg-grid'; entries.forEach(e => g.appendChild(card(e))); sec.append(h, g); body.appendChild(sec); };
+    const section = (title, entries) => { const sec = document.createElement('section'); sec.className = 'tg-sec'; const h = document.createElement('h3'); h.append(title); const sm = document.createElement('small'); sm.textContent = entries.length + ' chaînes'; h.appendChild(sm); const g = document.createElement('div'); g.className = 'tg-grid'; const lim = tvGalLimite[title] || (tvGalRub === 'all' ? 48 : 120); entries.slice(0, lim).forEach(e => g.appendChild(card(e))); sec.append(h, g); if (entries.length > lim) { const more = document.createElement('button'); more.type = 'button'; more.className = 'tg-more'; more.style.cssText = 'margin:10px 0 18px;padding:9px 16px;border-radius:9px;border:1px solid #354258;background:#141e2d;color:#fff;font-weight:700;cursor:pointer'; more.textContent = 'Afficher ' + Math.min(200, entries.length - lim) + ' chaînes de plus (' + (entries.length - lim) + ' restantes)'; more.addEventListener('click', () => { const top = body.scrollTop; tvGalLimite[title] = lim + 200; tvGalleryRender(); body.scrollTop = top; }); sec.appendChild(more); } body.appendChild(sec); };
     if (tvGalRub === '__fav') { if (favs.length) section('⭐ Favoris', favs); }
     else if (tvGalRub === 'all') rubs.forEach(r => section(tvRubLabel(r), groups.get(r)));
     else if (groups.has(tvGalRub)) section(tvRubLabel(tvGalRub), groups.get(tvGalRub));
