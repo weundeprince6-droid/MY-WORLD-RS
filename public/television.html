@@ -1430,6 +1430,28 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
 
 
 
+<style id="mwMinimal">
+/* Style minimaliste : cadres plus petits, sans lueurs ni ombres lourdes */
+#app.reader-home #sidebar>#tabs{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;grid-auto-rows:minmax(54px,auto)!important;align-content:start!important;gap:8px!important;padding:clamp(16px,3vw,36px)!important}
+#app.reader-home #tabs button{min-height:54px!important;border-radius:11px!important;font-size:14px!important;font-weight:650!important;background:var(--panel)!important;box-shadow:none!important;padding:8px 12px!important;text-align:left}
+#app.reader-home #tabs button:after{display:none!important}
+#app.reader-home #tabs button:hover{transform:none!important;box-shadow:none!important;background:var(--panel2)!important}
+#app.reader-home #tabs:before{font-size:clamp(15px,1.6vw,20px)!important;padding:4px 0 10px!important}
+#app.reader-home #tabs:after{margin-top:-8px!important}
+#app.reader-home #offresTab{box-shadow:none!important}
+#tvGallery .tg-top{padding:9px 16px;gap:8px}#tvGallery .tg-top h2{font-size:16px}
+#tvGallery .tg-top input{padding:7px 10px;font-size:13px}#tvGallery .tg-top button{padding:7px 11px;font-size:12px;border-radius:8px}
+#tvGallery .tg-chips{padding:8px 16px;gap:6px}#tvGallery .tg-chips button{padding:5px 11px;font-size:12px}
+#tvGallery .tg-sec h3{margin:14px 0 8px;font-size:14px}
+#tvGallery .tg-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:7px}
+#tvGallery .tg-card{flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;min-height:0;padding:8px 10px;border-radius:9px;background:#0f1a28}
+#tvGallery .tg-card>div{flex:1;min-width:0;padding-right:24px}
+#tvGallery .tg-flag{font-size:18px}#tvGallery .tg-name{font-size:13px;line-height:1.2}#tvGallery .tg-sub{font-size:10px}
+#tvGallery .tg-card:hover,#tvGallery .tg-card:focus-visible{transform:none}
+#tvPane .tv-card{min-height:44px!important;padding:6px 9px!important;border-radius:8px!important;gap:9px!important}
+#matchsGrid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px}
+.mcard{padding:8px 10px;gap:5px;border-radius:10px}.mcard .mteam img{width:32px;height:32px}.mcard .mteam{font-size:12px;gap:3px}.mcard .mmeta{font-size:11px}.mcard:hover:not([disabled]){transform:none}
+</style>
 </head>
 <body data-mode="empty">
 <div id="app" class="reader-home">
