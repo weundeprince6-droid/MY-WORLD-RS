@@ -1,0 +1,133 @@
+---
+name: myworldrs-audit
+description: Audit read-only du dépôt GitHub MY-WORLD-RS
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: 2ce2fc5c-2ee5-4cdd-9310-5c03ad45c0e1
+  modified: 2026-11-22T13:11:05.103Z
+---
+
+## Audit du dépôt GitHub : weundeprince6-droid/MY-WORLD-RS
+
+### Vue d'ensemble
+- **URL**: https://github.com/weundeprince6-droid/MY-WORLD-RS
+- **Branche par défaut**: main
+- **Langage principal**: JavaScript
+- **Description**: Table de bord personnelle "Tout votre monde, au même endroit"
+
+### Structure du dépôt
+
+#### Racine (21 éléments)
+- `README.md` (10,586 octets) - Documentation du projet
+- `package.json` (893 octets) - Dépendances et scripts
+- `firebase.json` (539 octets) - Configuration Firebase hosting
+- `public/` -assets du dashboard web
+- `scripts/` - Scripts de build
+- `test/` - Tests
+- `x/` - Inconnu
+- `android-app/`, `android-academy/` - Modules mobiles/academy
+- `cloudflare/`, `cloudflare-matchs/`, `cloudflare-licences/` - Configurations Cloudflare
+- `docs/` - Documentation
+- `.github/` - Workflows GitHub Actions
+
+#### Dossier `public/` (45 fichiers)
+**Icônes** (6 fichiers):
+- `academy-192.png`, `academy-512-masquable.png`, `academy-512.png`
+- `icone-192.png`, `icone-512-masquable.png`, `icone-512.png`
+
+**JavaScript** (22 fichiers):
+- `app.js` (273 Ko) - Application principale
+- `assistant.js`, `core.js`, `facebook.js`, `firestore.js`, `horsligne.js`, `maison.js`, `notes.js`, `pdfjs/`, `rapport-appli.js`, `rapport.js`, `sw.js`, `sw-academy.js`, `telegram.js`
+
+**HTML** (3 fichiers):
+- `index.html` (104 Ko) - Page d'entrée
+- `television.html` (401 Ko), `tv-direct.html`
+
+**Manifestes** (2 fichiers):
+- `manifest.webmanifest`, `manifest-academy.webmanifest`
+
+**Autre**:
+- `config.js` (5 Ko) - Fichier de configuration référencé mais manquant sur le site déployé
+- `budget-mensuel.html`, `chaînes.json`, `webs-classroom.html`, `webs-inscription.html`
+
+### Observations clés
+
+1. **`public/config.js` manquant sur GitHub Pages**: Le site déployé à `https://weundeprince6-droid.github.io/MY-WORLD-RS/` affiche "Le fichier `public/config.js` est introuvable" - ce fichier existe dans le repo mais n'est pas correctement déployé.
+
+2. **Composants lourds**: `television.html` (401 Ko) suggère des composants interactifs complexes.
+
+3. **Workers de service**: `sw.js` et `sw-academy.js` indiquent des capacités hors-ligne et des stratégies de cache.
+
+4. **Module éducatif**: Fichiers `academy-*` et `sw-academy.js` suggèrent une composante d'apprentissage.
+
+5. **Design PWA**: Plusieurs tailles d'icônes et manifestes indiquent un support d'application web progressive.
+
+6. **Intégrations tierces** (d'après la description du site):
+   - Firebase: synchronisation profils/notes
+   - Google Calendar: emploi du temps
+   - Gmail: emails centralisés
+   - Google Drive: documents/feuilles de calcul
+   - Facebook Pages: mises à jour
+   - APIs Telegram: bots
+   - Portefeuille: suivi multi-devises
+   - Webservices Academy: cours éducatifs
+   - Sécurité: accès par code PIN
+   - Assistant IA: assistant artificiel
+
+### Recommandations
+
+1. Vérifier et déployer `public/config.js` avec les paramètres Firebase corrects
+2. Examiner `television.html` pour optimisation ou externalisation des styles/scripts
+3. Passer en revue les 3 dossiers `cloudflare-*` pour configurations domaine/sécurité
+4. Auditer les intégrations Google/Facebook/Telegram pour gestion des credentials
+5. Valider la structure PWA (manifest, icônes, service worker)
+
+### Limites de l'audit
+
+- Accès lecture seule via API GitHub
+- Aucun accès exécutable local pour vérifier la qualité du code, la couverture de tests ou le comportement runtime
+- Version des dépendances non inspectée en détail
+
+---
+*Rapport d'audit créé automatiquement et stocké dans l'espace de mémoire project-workspace.*
+---
+name: project-workspace
+description: Espace de stockage centralisé pour tous les travaux sur le projet MY-WORLD-RS et autres projets collaboratifs
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: 2ce2fc5c-2ee5-4cdd-9310-5c03ad45c0e1
+  modified: 2026-11-22T13:10:47.988Z
+---
+
+## Espace de travail principal
+
+Cette mémoire sert de répertoire central pour suivre tous les travaux, décisions et avancées sur lesquels nous travaillerons ensemble.
+
+### Structure de mémoires associée
+
+Chaque travail majeur fera l'objet d'une mémoire dédiée avec frontmatter structuré :
+- `name`: slug court en style kebab-case
+- `description`: résumé d'une ligne utilisé pour la pertinence
+- `metadata.type`: `user`, `feedback`, `project`, ou `reference`
+- Body: le contenu du fait
+
+Les mémoires liées s'entre-encent via `[[nom-mémoire]]`.
+
+### Utilisation
+
+- Nouveaux travaux → créer une nouvelle mémoire `memory/<nom>.md`
+- Mises à jour → modifier le fichier existant via Edit
+- Recherche → rappeler des mémoires via `[[name]]`
+- Index → `MEMORY.md` maintient la liste à jour
+
+### Projets en cours
+
+- **MY-WORLD-RS audit** → `memory/myworldrs-audit.md` (cette session)
+- TODO: ajouter d'autres projets au fur et à mesure
+# Memory Index
+
+- [project-workspace](project-workspace.md) — Espace de stockage centralisé pour tous les travaux
+- [myworldrs-audit](myworldrs-audit.md) — Audit du projet MY-WORLD-RS
+- [config-review]($FUTURE$) — Review of configuration files (to be created)
