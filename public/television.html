@@ -4268,7 +4268,7 @@ function renderResume() {
       goalsArea.classList.remove('video','youtube');goalsArea.classList.add('live');$('goalsEmpty').hidden=true;
       goalsLiveCurrent=m;goalsLiveCurrentKey=goalsLiveKey(m);
       $('goalsNowTitle').textContent=m.home+' – '+m.away;
-      $('goalsNowMeta').textContent='EN DIRECT · '+(m.homeGoals||'0')+' - '+(m.awayGoals||'0')+(m.league?' · '+m.league:'');
+      $('goalsNowMeta').textContent='EN DIRECT · '+(m.homeGoals||'0')+' - '+(m.awayGoals||'0')+(m.league?' · '+matchsFr(m.league):'');
       goalsLiveMessage('🔴 EN DIRECT — '+m.home+' '+(m.homeGoals||'0')+' - '+(m.awayGoals||'0')+' '+m.away+(why?' · '+why:''));
     }catch(e){goalsLiveMessage('⚠️ Impossible d’ouvrir ce direct : '+(e.message||'source indisponible'));}
     finally{goalsLiveBusy=false;}
@@ -4498,7 +4498,33 @@ function renderResume() {
    }
    const known=matchsNomsArabesNormalises[matchsNormaliserArabe(raw)];
    // Si aucune correspondance fiable n'existe, conserver le nom fourni plutôt que produire une translittération erronée.
-   return known||raw;
+   if (known) return known;
+   const fr = matchsFr(raw); return fr || raw;
+ }
+
+ // Traduction en français des libellés arabes (états, championnats, chaînes, pays, équipes) affichés dans les matchs.
+ const matchsFrBrut = {
+  'جارية الان':'En cours','جارية الآن':'En cours','لايف مباشر':'En direct','مباشر':'En direct','بعد قليل':'Bientôt','قريبا':'Bientôt','قريبًا':'Bientôt','تبدا قريبا':'Bientôt','لم تبدا بعد':'Pas commencé','انتهت':'Terminé','الشوط الاول':'1re mi-temps','الشوط الثاني':'2e mi-temps','استراحه':'Mi-temps','نهايه المباراه':'Terminé','تاجلت':'Reporté','مؤجله':'Reporté','ملغاه':'Annulé','باقي':'Reste','غير معروف':'','غير مدرج':'','تحت':'moins de',
+  'الدوري المصري':"Championnat d'Égypte",'الدوري المصري الممتاز':"Championnat d'Égypte",'الدوري الانجليزي':"Championnat d'Angleterre",'الدوري الانجليزي الممتاز':"Premier League (Angleterre)",'الدوري الاسباني':"Championnat d'Espagne (Liga)",'الدوري الايطالي':"Championnat d'Italie (Serie A)",'الدوري الالماني':"Championnat d'Allemagne (Bundesliga)",'الدوري الفرنسي':'Championnat de France (Ligue 1)','الدوري التركي':'Championnat de Turquie','الدوري الجزائري':"Championnat d'Algérie",'الرابطه المحترفه الجزائريه':"Ligue 1 d'Algérie",'الدوري المغربي':'Championnat du Maroc','الدوري التونسي':'Championnat de Tunisie','الدوري السعودي':"Championnat d'Arabie saoudite",'الدوري الاماراتي':'Championnat des Émirats','الدوري القطري':'Championnat du Qatar','الدوري البرتغالي':'Championnat du Portugal','الدوري الهولندي':'Championnat des Pays-Bas','الدوري الاسكتلندي':"Championnat d'Écosse",'الدوري الامريكي':'MLS (États-Unis)','دوري ابطال اوروبا':'Ligue des champions (UEFA)','الدوري الاوروبي':'Ligue Europa','دوري المؤتمر الاوروبي':'Ligue Europa Conférence','دوري ابطال افريقيا':'Ligue des champions africaine (CAF)','دوري ابطال اسيا للنخبه':"Ligue des champions d'Asie (élite)",'دوري ابطال اسيا':"Ligue des champions d'Asie",'كاس العالم':'Coupe du monde','كاس العالم تحت 17':'Coupe du monde U17','كاس العالم تحت 17 سنه':'Coupe du monde U17','كاس الكونفدراليه الافريقيه':'Coupe de la Confédération (CAF)','كاس الكونفيدراليه':'Coupe de la Confédération (CAF)','الكونفدراليه الافريقيه - تصفيات':'Coupe de la Confédération (CAF) - qualifications','كاس الكونفيدراليه | الادوار الاقصائيه':'Coupe de la Confédération (CAF) | phases à élimination','كاس الامم الافريقيه':"Coupe d'Afrique des nations",'كاس مصر':"Coupe d'Égypte",'كاس الملك':'Coupe du Roi','كاس الاتحاد الانجليزي':"Coupe d'Angleterre (FA Cup)",'كاس الرابطه':'Coupe de la Ligue','السوبر':'Supercoupe','مباريات ودية':'Matchs amicaux','ودي':'Amical','تصفيات':'Qualifications','دولي':'International','افريقيا':'Afrique','اسيا':'Asie','اوروبا':'Europe','امريكا الجنوبيه':'Amérique du Sud',
+  'مصر':'Égypte','انجلترا':'Angleterre','اسبانيا':'Espagne','ايطاليا':'Italie','المانيا':'Allemagne','فرنسا':'France','تركيا':'Turquie','الجزائر':'Algérie','المغرب':'Maroc','تونس':'Tunisie','السعوديه':'Arabie saoudite','الامارات':'Émirats arabes unis','قطر':'Qatar','البرتغال':'Portugal','هولندا':'Pays-Bas','بلجيكا':'Belgique','كرواتيا':'Croatie','السنغال':'Sénégal','مالي':'Mali','ساحل العاج':"Côte d'Ivoire",'كوت ديفوار':"Côte d'Ivoire",'الصين':'Chine','فيجي':'Fidji','كوبا':'Cuba','جامايكا':'Jamaïque','اوزبكستان':'Ouzbékistan','طاجيكستان':'Tadjikistan','فيتنام':'Vietnam','نيوزيلندا':'Nouvelle-Zélande','البرازيل':'Brésil','الارجنتين':'Argentine','العراق':'Irak','الاردن':'Jordanie','الكونغو':'Congo','نيجيريا':'Nigéria','الكاميرون':'Cameroun','غانا':'Ghana',
+  'بي ان سبورت':'beIN Sports','بي ان سبورت 1':'beIN Sports 1','بي ان سبورت 2':'beIN Sports 2','بي ان سبورت 3':'beIN Sports 3','بي ان سبورت 4':'beIN Sports 4','اون سبورت':'ON Sport','اون سبورت بلس':'ON Sport Plus','اون سبورت ماكس':'ON Sport Max','الكاس':'Al Kass','الرياضيه ويب':'Al Riyadiya Web','الجزائريه السادسه':'Algérienne 6',
+  'الاهلي':'Al Ahly','الزمالك':'Zamalek','بيراميدز':'Pyramids','الجونه':'El Gouna','الاتحاد':'Al Ittihad','الاتحاد السكندري':'Al Ittihad (Alexandrie)','العين':'Al Ain','الهلال':'Al Hilal','النصر':'Al Nassr','الشمال':'Al Shamal','القوه الجويه':'Force aérienne','الغرافه':'Al Gharafa','الوصل':'Al Wasl','باختاكور':'Pakhtakor','نيفتشي':'Neftchi','نيفتشي فرغانه':'Neftchi Fergana','استقلال':'Esteghlal','استقلال طهران':'Esteghlal Téhéran','تراكتور':'Tractor','تراکتورسازي':'Tractor','وادي دجله':'Wadi Degla','شباب بلوزداد':'CR Belouizdad','شبيبه القبائل':'JS Kabylie','مولوديه الجزائر':"MC Alger",'اتحاد العاصمه':'USM Alger','الجمارك':'Douanes (Alger)','الجمعيه الرياضيه للجمارك':'Douanes (Alger)','نجم بن عكنون':'NB Ben Aknoun','بن عكنون':'Ben Aknoun','اولمبيك اقبو':'Olympique Akbou','باشاك شهير':'Başakşehir','تشوروم':'Çorum','خيتافي':'Getafe','اتلتيكو مدريد':'Atlético de Madrid','بايرن ميونيخ - سيدات':'Bayern Munich (femmes)','هوفينهايم':'Hoffenheim','هوفينهيم':'Hoffenheim','برينتفورد':'Brentford','ايفرتون':'Everton','ليفانتي':'Levante','التشي':'Elche','مونزا':'Monza','فيورنتينا':'Fiorentina'
+ };
+ const matchsFrTable = Object.fromEntries(Object.entries(matchsFrBrut).map(([k, v]) => [matchsNormaliserArabe(k), v]));
+ const matchsEstArabe = (t) => /[؀-ۿ]/.test(t || '');
+ function matchsFr(txt) {
+   const raw = String(txt == null ? '' : txt).replace(/&nbsp;/g, ' ').trim(); if (!raw || !matchsEstArabe(raw)) return raw;
+   const un = (seg) => {
+     seg = seg.trim(); if (!seg) return '';
+     const k = matchsNormaliserArabe(seg); if (k in matchsFrTable) return matchsFrTable[k];
+     let m = k.match(/^(.*?)\s*تحت\s*(\d{2})(?:\s*سنه)?$/); if (m) { const b = un(m[1]); return (b || m[1]) + ' U' + m[2]; }
+     m = k.match(/^باقي\s*([\d:]+)$/); if (m) return 'Reste ' + m[1];
+     m = k.match(/^(.*?)\s*-\s*سيدات$/); if (m) return (un(m[1]) || m[1]) + ' (femmes)';
+     const mots = k.split(' '); if (mots.length > 1) { const t = mots.map(w => (w in matchsFrTable ? matchsFrTable[w] : w)); if (!t.some(matchsEstArabe)) return t.filter(Boolean).join(' '); }
+     return seg;
+   };
+   const parts = raw.split(/\s*[,،|]\s*/).map(un).filter(Boolean);
+   return parts.join(' · ');
  }
  // Les heures de Kooralive sont en heure de Riyad (UTC+3, « بتوقيت الرياض ») : on les convertit à l'heure de cet appareil.
  function matchsInstant(txt, jour) {
@@ -4521,9 +4547,9 @@ function renderResume() {
    const row = matchsEl('div', 'mrow');
    const eq = (nom, logo) => { nom=matchsNomAnglais(nom, logo); const t = matchsEl('div', 'mteam'); if (logo) { const i = document.createElement('img'); i.src = logo; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.style.visibility = 'hidden'; }; t.appendChild(i); } const n = matchsEl('span', '', nom); n.dir = 'auto'; t.appendChild(n); return t; };
    const mid = matchsEl('div', 'mmid');
-   if (m.status === 'upcoming') mid.append(matchsHeureLocale(m.time, matchsJour)); else { mid.append((m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')); mid.appendChild(matchsEl('small', m.status === 'live' ? 'mlive' : '', m.state || (m.status === 'live' ? 'En direct' : 'Terminé'))); }
+   if (m.status === 'upcoming') mid.append(matchsHeureLocale(m.time, matchsJour)); else { mid.append((m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')); mid.appendChild(matchsEl('small', m.status === 'live' ? 'mlive' : '', matchsFr(m.state) || (m.status === 'live' ? 'En direct' : 'Terminé'))); }
    row.append(eq(m.home, m.homeLogo), mid, eq(m.away, m.awayLogo)); c.appendChild(row);
-   const meta = [m.league, m.channel && !/^غير/.test(m.channel) ? m.channel : ''].filter(Boolean).join(' · ');
+   const meta = [matchsFr(m.league), m.channel && !/^غير/.test(m.channel) ? matchsFr(m.channel) : ''].filter(Boolean).join(' · ');
    if (meta) { const x = matchsEl('div', 'mmeta', meta); x.dir = 'auto'; c.appendChild(x); }
    c.appendChild(matchsEl('span', 'mgo', m.link ? '▶ Regarder' : 'Lecteur pas encore disponible'));
    if (m.link) c.addEventListener('click', () => matchsOuvrir(m));
@@ -4702,7 +4728,7 @@ function renderResume() {
    const box = $('mwAlertes'); if (!box) return;
    const card = matchsEl('div', 'mw-goal', ''); card.append(matchsEl('div', 'g-t', '⚽ BUT !'));
    const sc = matchsEl('div', 'g-s', ''); sc.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'; const lh = logoEq(m.homeLogo, 38, m.home), la = logoEq(m.awayLogo, 38, m.away); const em = matchsEl('em', '', score); sc.append(lh, em, la); card.append(sc);
-   if (m.league) card.append(matchsEl('div', 'g-l', m.league));
+   if (m.league) card.append(matchsEl('div', 'g-l', matchsFr(m.league)));
    const row = matchsEl('div', 'g-b', ''), go = matchsEl('button', '', '▶ Regarder'), x = matchsEl('button', 'x', 'Fermer'); go.type = x.type = 'button';
    const fin = () => card.remove();
    go.addEventListener('click', () => { fin(); matchsTab?.click(); setTimeout(() => { if (m.link) matchsOuvrir(m); }, 500); }); x.addEventListener('click', fin);
