@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Mon Routeur</title>
+<style>
+  body{font-family:Segoe UI,Arial,sans-serif;background:#f5f7fa;color:#17202a;display:flex;align-items:center;justify-content:center;min-height:90vh;margin:0;padding:16px;text-align:center}
+  a{display:inline-block;margin-top:16px;padding:12px 24px;background:#0a7a4a;color:#fff;border-radius:10px;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Routeur introuvable</h1>
+  <p>Vérifiez que ce PC est connecté au Wi-Fi (ou au câble) du routeur.</p>
+  <p id="adresse"></p>
+  <a id="reessayer" href="#">Réessayer</a>
+</main>
+<script>
+  const adresse = new URLSearchParams(location.search).get("adresse") || "";
+  if (/^https?:\/\//.test(adresse)) {
+    document.getElementById("adresse").textContent = adresse;
+    document.getElementById("reessayer").href = adresse;
+  }
+</script>
+</body>
+</html>
