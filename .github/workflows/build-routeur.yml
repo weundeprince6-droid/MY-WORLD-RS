@@ -1,5 +1,6 @@
-# Fabrique l'application Windows « Mon Routeur » et la publie dans l'onglet Releases du dépôt.
+# Fabrique l'application Windows « Mon Routeur » (installateurs 64 et 32 bits) et la publie dans les Releases.
 # Lancement : automatique après un changement sur main, ou GitHub > Actions > Run workflow.
+# Sur une demande de fusion, l'application est construite et testée mais pas publiée.
 name: Application Windows Mon Routeur
 
 on:
@@ -9,39 +10,95 @@ on:
     paths:
       - "routeur-app/**"
       - ".github/workflows/build-routeur.yml"
+  pull_request:
+    paths:
+      - "routeur-app/**"
+      - ".github/workflows/build-routeur.yml"
 
 permissions:
-  contents: write
-
-concurrency:
-  group: mon-routeur
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   construire:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Go 1.20 : dernière version compatible avec Windows 7, 8 et 8.1.
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version: "1.20"
           cache: false
-      - name: Construire MonRouteur.exe
-        working-directory: routeur-app
-        env:
-          CGO_ENABLED: "0"
-          GOOS: windows
-          GOARCH: amd64
+      - name: Installer NSIS
         run: |
-          go vet ./...
-          go build -trimpath -ldflags "-s -w -H=windowsgui" -o MonRouteur.exe .
-      - name: Publier (adresse de téléchargement fixe)
+          sudo apt-get update
+          sudo apt-get install -y nsis
+      - name: Construire l'application et les installateurs
+        working-directory: routeur-app
+        run: |
+          GOOS=windows GOARCH=amd64 go vet ./...
+          for cible in x64:amd64 ia32:386; do
+            arch="${cible%:*}"
+            CGO_ENABLED=0 GOOS=windows GOARCH="${cible#*:}" \
+              go build -trimpath -ldflags "-s -w -H=windowsgui" -o "dist/$arch/MonRouteur.exe" .
+            makensis -V2 -DARCH="$arch" -DVERSION="${{ github.run_number }}" installateur.nsi
+          done
+          cp dist/x64/MonRouteur.exe dist/MonRouteur.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mon-routeur
+          path: |
+            routeur-app/dist/Mon-Routeur-Installation-*.exe
+            routeur-app/dist/MonRouteur.exe
+          if-no-files-found: error
+
+  tester:
+    needs: construire
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mon-routeur
+      - name: Installer puis désinstaller (64 et 32 bits)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dossier = "$env:LOCALAPPDATA\Programs\Mon Routeur"
+          $bureau = [Environment]::GetFolderPath("Desktop")
+          foreach ($arch in "x64", "ia32") {
+            $p = Start-Process ".\Mon-Routeur-Installation-$arch.exe" -ArgumentList "/S" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Installation $arch : code $($p.ExitCode)" }
+            foreach ($f in "$dossier\MonRouteur.exe", "$dossier\Desinstaller.exe", "$bureau\Mon Routeur.lnk") {
+              if (-not (Test-Path $f)) { throw "Absent après installation $arch : $f" }
+            }
+            Start-Process "$dossier\Desinstaller.exe" -ArgumentList "/S", "_?=$dossier" -Wait
+            foreach ($f in "$dossier\MonRouteur.exe", "$bureau\Mon Routeur.lnk") {
+              if (Test-Path $f) { throw "Encore présent après désinstallation $arch : $f" }
+            }
+            Write-Host "Installation et désinstallation $arch : OK"
+          }
+
+  publier:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: tester
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: mon-routeur
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mon-routeur
+      - name: Publier (adresses de téléchargement fixes)
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          notes="Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer. MonRouteur.exe est la version 64 bits sans installation."
           if ! gh release view mon-routeur >/dev/null 2>&1; then
-            gh release create mon-routeur --target "$GITHUB_SHA" --latest=false \
-              --title "Mon Routeur pour Windows" \
-              --notes "Application Windows 64 bits : téléchargez MonRouteur.exe puis double-cliquez."
+            gh release create mon-routeur --target "$GITHUB_SHA" --latest=false --title "Mon Routeur pour Windows" --notes "$notes"
+          else
+            gh release edit mon-routeur --notes "$notes"
           fi
-          gh release upload mon-routeur routeur-app/MonRouteur.exe --clobber
+          gh release upload mon-routeur *.exe --clobber
