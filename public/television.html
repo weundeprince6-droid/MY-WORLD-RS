@@ -329,7 +329,7 @@ body.tv-fullscreen #viewer #tvPane{position:absolute;inset:0;width:100%;height:1
 #tvPane .tv-volume-label{font-size:11px;color:#aab5c6}
 #tvPane .tv-count{display:none!important}
 #tvPane .tv-bottom-bar{
-  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  display:flex;align-items:center;gap:10px;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;overflow-y:hidden;
   padding:14px 16px!important;margin-top:2px;
   border:1px solid rgba(117,145,181,.24);border-radius:17px;
   background:linear-gradient(145deg,#111d2d 0%,#0b1421 100%);
@@ -368,7 +368,7 @@ body.tv-fullscreen #viewer #tvPane{position:absolute;inset:0;width:100%;height:1
  #tvPane .tv-catalog{max-height:190px}
  #tvPane .tv-main{min-height:58vh;padding:12px}
  #tvPane .tv-video-wrap{min-height:36vh}
- #tvPane .tv-bottom-bar{flex-wrap:wrap}
+ #tvPane .tv-bottom-bar{flex-wrap:nowrap;}
  #tvPane .tv-volume-label{display:none}
 }
 
@@ -1690,8 +1690,6 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
              <label class="tv-quality-control" for="tvResolution">⚙️ Qualité <select id="tvResolution" aria-label="Résolution vidéo"><option value="144p">144p (économie max)</option><option value="240p">240p</option><option value="360p">360p</option><option value="480p">480p</option><option value="720p">720p</option><option value="1080p">1080p</option><option value="auto">Auto</option></select></label>
              <button id="tvQuotaToggle" class="tv-quota-toggle" type="button" aria-expanded="false" aria-controls="tvDailyQuota">◷ <span>Temps TV</span></button>
              <div id="tvDailyQuota" class="tv-quota-popover" role="status" aria-live="polite" hidden><div class="tv-quota-head"><strong id="tvQuotaText">📊 Limite TV : chargement…</strong><button id="tvQuotaRenew" type="button">＋ Ajouter 2 h</button></div><div class="tv-quota-track"><div id="tvQuotaProgress"></div></div><small id="tvQuotaDetail">Compteur préventif · qualité 480p estimée</small></div>
-            <div class="tv-bottom-spacer"></div>
-            <span class="tv-volume-label">Le volume se règle dans le lecteur YouTube.</span>
             
           </div>
         </main>
