@@ -8,7 +8,7 @@ const LIBELLE = /^(ok|connexion|se connecter|log ?in|valider)$/i;
 const INTERDIT = /ssid|wi-?fi|\bapn\b|\bpin\b|\bpuk\b|nouveau|actuel|confirm|new password/i;
 
 const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
-const libelle = (el) => (el.tagName === "INPUT" ? el.value : el.textContent).trim();
+const libelle = (el) => (el.tagName === "INPUT" ? el.value : el.textContent).replace(/\s+/g, " ").trim();
 
 function boutonDe(zone) {
   const tous = [...zone.querySelectorAll('button, input[type="button"], input[type="submit"], a, [role="button"], div, span')]
@@ -55,10 +55,28 @@ window.addEventListener("keydown", (e) => {
 
 ipcRenderer.on("connexion:verifier", () => ipcRenderer.send("connexion:etat", Boolean(formulaire())));
 
+// Bouton « Se connecter en tant qu'administrateur » de la page d'origine.
+const ADMINISTRATEUR = /^(se connecter|connexion) en tant qu.?\s*administrateur$/i;
+function boutonAdministrateur() {
+  return [...document.querySelectorAll('button, input[type="button"], a, [role="button"], div, span')]
+    .filter((el) => visible(el) && ADMINISTRATEUR.test(libelle(el))).pop();
+}
+ipcRenderer.on("connexion:ouvrir", () => { if (!formulaire()) boutonAdministrateur()?.click(); });
+
 let presente = false;
+let ouvert = false;
 async function surveiller() {
   const f = formulaire();
-  if (!f) { presente = false; return; }
+  if (!f) {
+    presente = false;
+    // Avec un mot de passe enregistré, la fenêtre de connexion est ouverte une fois, sans rien demander.
+    const bouton = !ouvert && boutonAdministrateur();
+    if (bouton) {
+      ouvert = true;
+      if (await ipcRenderer.invoke("connexion:existe")) bouton.click();
+    }
+    return;
+  }
   if (presente) return; // déjà traitée
   presente = true;
   const valeurs = await ipcRenderer.invoke("connexion:demander", f.champs.length);

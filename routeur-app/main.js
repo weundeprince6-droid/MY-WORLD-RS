@@ -1,13 +1,17 @@
-// Mon Routeur : affiche la page du routeur dans la fenêtre de l'application (aucun navigateur externe).
-const { app, BrowserWindow, Menu, session } = require("electron");
+// Mon Routeur : tableau de bord personnel du routeur ; la page d'origine reste disponible en secours.
+const { app, BrowserWindow, Menu, session, ipcMain, dialog } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const activerConnexion = require("./connexion");
 const activerMisesAJour = require("./mise-a-jour");
+const suivreRouteur = require("./donnees");
 
 const ADRESSE_PAR_DEFAUT = "http://192.168.1.1/index.html#";
 const PROTOCOLE = "monrouteur"; // permet au bouton de My World RS d'ouvrir l'application
-let fenetre = null;
+let fenetre = null; // tableau de bord
+let origine = null; // page d'origine du routeur (cachée par défaut)
+let suivi = null;
+let quitte = false;
 let adresse = ADRESSE_PAR_DEFAUT;
 
 // routeur.txt permet de changer l'adresse : %APPDATA%\Mon Routeur\routeur.txt
@@ -38,21 +42,87 @@ function adresseLocale(url) {
   } catch { return false; }
 }
 
-const accueil = () => fenetre?.loadURL(adresse).catch(() => {}); // l'échec est traité par did-fail-load
+const accueil = () => origine?.loadURL(adresse).catch(() => {}); // l'échec est traité par did-fail-load
+
+function montrer(f) {
+  if (!f) return;
+  if (f.isMinimized()) f.restore();
+  f.show();
+  f.focus();
+}
+
+async function creerOrigine() {
+  origine = new BrowserWindow({
+    width: 1100, height: 750, show: false, title: "Page d'origine du routeur",
+    icon: path.join(__dirname, "icone.ico"),
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: path.join(__dirname, "preload.js") },
+  });
+  origine.webContents.on("did-fail-load", (_e, code, _desc, _url, cadrePrincipal) => {
+    if (!cadrePrincipal || code === -3) return; // -3 : chargement simplement interrompu
+    origine.loadFile(path.join(__dirname, "erreur.html"), { query: { adresse } });
+  });
+  // Fermer cette fenêtre la masque seulement : le tableau de bord en a besoin pour lire le routeur.
+  origine.on("close", (e) => { if (!quitte) { e.preventDefault(); origine.hide(); } });
+  await origine.loadURL("about:blank");
+  suivi = suivreRouteur(origine.webContents, adresseLocale);
+  await suivi.activer();
+  accueil();
+}
 
 function creerFenetre() {
   fenetre = new BrowserWindow({
-    width: 1100, height: 750, title: "Mon Routeur",
+    width: 1180, height: 780, title: "Mon Routeur", backgroundColor: "#0c1512",
     icon: path.join(__dirname, "icone.ico"),
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: path.join(__dirname, "preload.js") },
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: path.join(__dirname, "tableau-preload.js") },
   });
-  fenetre.webContents.on("did-fail-load", (_e, code, _desc, _url, cadrePrincipal) => {
-    if (!cadrePrincipal || code === -3) return; // -3 : chargement simplement interrompu
-    fenetre.loadFile(path.join(__dirname, "erreur.html"), { query: { adresse } });
-  });
-  fenetre.on("closed", () => { fenetre = null; });
-  accueil();
+  fenetre.loadFile(path.join(__dirname, "tableau.html"));
+  let dernierEssai = Date.now();
+  const envoi = setInterval(() => {
+    if (!fenetre || !suivi || !origine || origine.isDestroyed()) return;
+    const pageOuverte = adresseLocale(origine.webContents.getURL());
+    // Routeur introuvable : nouvel essai toutes les 15 secondes, tant que la page d'origine est cachée.
+    if (!pageOuverte && !origine.isVisible() && Date.now() - dernierEssai > 15000) { dernierEssai = Date.now(); accueil(); }
+    fenetre.webContents.send("tableau:donnees", { ...suivi.lire(), pageOuverte });
+  }, 1000);
+  fenetre.on("closed", () => { clearInterval(envoi); fenetre = null; app.quit(); });
+  creerOrigine().catch(() => accueil()); // sans lecture des données, la page d'origine reste utilisable
 }
+
+async function redemarrer() {
+  const { response } = await dialog.showMessageBox(fenetre, {
+    type: "question", title: "Mon Routeur", buttons: ["Redémarrer", "Annuler"], defaultId: 1, cancelId: 1,
+    message: "Redémarrer le routeur ?", detail: "La connexion sera coupée pendant environ une minute.",
+  });
+  if (response !== 0) return;
+  const reponse = await suivi?.appeler("SetDeviceReboot");
+  dialog.showMessageBox(fenetre, {
+    title: "Mon Routeur",
+    message: reponse?.result ? "Le routeur redémarre." : "Le redémarrage n'a pas été accepté.",
+    detail: reponse?.result ? "" : "Connectez-vous en administrateur puis réessayez, ou utilisez la page d'origine.",
+  });
+}
+
+function diagnostic() {
+  const fichier = path.join(app.getPath("desktop"), "Mon-Routeur-diagnostic.txt");
+  try {
+    fs.writeFileSync(fichier, `Mon Routeur ${app.getVersion()}\n${suivi?.diagnostic() ?? "indisponible"}\n`);
+    dialog.showMessageBox(fenetre, { title: "Mon Routeur", message: "Diagnostic enregistré sur le bureau.", detail: `${fichier}\n\nIl contient les noms des données du routeur, sans mot de passe ni noms d'appareils.` });
+  } catch {
+    dialog.showMessageBox(fenetre, { title: "Mon Routeur", message: "Impossible d'enregistrer le diagnostic." });
+  }
+}
+
+const ACTIONS = {
+  origine: () => montrer(origine),
+  connexion: () => { montrer(origine); origine?.webContents.send("connexion:ouvrir"); },
+  actualiser: () => accueil(),
+  redemarrer,
+  diagnostic,
+};
+ipcMain.on("tableau:action", (e, nom) => {
+  if (e.sender === fenetre?.webContents && Object.prototype.hasOwnProperty.call(ACTIONS, nom)) ACTIONS[nom]();
+});
+app.on("before-quit", () => { quitte = true; });
 
 app.on("web-contents-created", (_e, contenu) => {
   contenu.on("will-navigate", (e, url) => { if (!adresseLocale(url)) e.preventDefault(); });
@@ -69,26 +139,27 @@ app.on("certificate-error", (e, _contenu, url, _erreur, _certificat, repondre) =
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (!fenetre) return;
-    if (fenetre.isMinimized()) fenetre.restore();
-    fenetre.focus();
-  });
+  app.on("second-instance", () => montrer(fenetre));
   app.whenReady().then(() => {
     if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOLE);
     adresse = lireAdresse();
     session.defaultSession.setPermissionRequestHandler((_c, _p, repondre) => repondre(false));
-    const connexion = activerConnexion(adresseLocale);
+    const connexion = activerConnexion(adresseLocale, () => fenetre);
     const misesAJour = activerMisesAJour(() => fenetre);
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: "Accueil du routeur", click: accueil },
-      { label: "Retour", accelerator: "Alt+Left", click: () => fenetre?.webContents.goBack() },
-      { label: "Actualiser", accelerator: "F5", click: () => fenetre?.webContents.reload() },
+      { label: "Tableau de bord", click: () => montrer(fenetre) },
+      { label: "Page d'origine", submenu: [
+        { label: "Ouvrir", click: () => montrer(origine) },
+        { label: "Retour", accelerator: "Alt+Left", click: () => origine?.webContents.goBack() },
+        { label: "Recharger", click: accueil },
+      ] },
+      { label: "Actualiser", accelerator: "F5", click: accueil },
       { label: "Affichage", submenu: [
         { role: "zoomIn", label: "Agrandir" }, { role: "zoomOut", label: "Réduire" },
         { role: "resetZoom", label: "Taille normale" }, { role: "togglefullscreen", label: "Plein écran" },
       ] },
-      { label: "Oublier le mot de passe", click: () => fenetre && connexion.oublier(fenetre) },
+      { label: "Diagnostic", click: diagnostic },
+      { label: "Oublier le mot de passe", click: () => connexion.oublier(BrowserWindow.getFocusedWindow() || fenetre) },
       { label: `Mise à jour (v${app.getVersion()})`, click: () => misesAJour.verifier(true) },
       { role: "quit", label: "Quitter" },
     ]));
