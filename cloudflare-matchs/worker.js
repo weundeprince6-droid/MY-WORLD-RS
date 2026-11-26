@@ -78,6 +78,50 @@ export function parseBasket(html) {
   return out;
 }
 
+
+// Football : scores réels, minute et buteurs depuis VelKoora (les scores de Kooralive restent souvent à 0-0).
+const VEL_URL = "https://velkoora.com/";
+const velT = (x) => String(x || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+const velLogo = (u) => String(u || "").replace(/&amp;/g, "&").replace(/([?&])w=\d+/, "$1w=64");
+const velId = (u) => (String(u || "").match(/teams(?:%2F|\/)(\d+)/) || [])[1] || "";
+function velRiyad(hhmm) { const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || ""); if (!m) return ""; let h = (+m[1] + 3) % 24; const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return String(h).padStart(2, "0") + ":" + m[2] + " " + ap; }
+export function parseVelFoot(html) {
+  html = String(html).replace(/(class|href|src)=([^\s"'>]+)/g, '$1="$2"');
+  const out = [];
+  for (const sec of html.split('class="section-wrap"').slice(1)) {
+    const league = velT((sec.match(/class="section-title"[^>]*>([\s\S]*?)<\/span>/) || [])[1]);
+    for (const card of sec.split('<div class="match-card').slice(1)) {
+      const cls = (card.match(/^([^"]*)"/) || [])[1] || "";
+      const href = (card.match(/class="card-link"[^>]*href="([^"]+)"/) || card.match(/href="([^"]+\/match\/[^"]+)"/) || [])[1] || "";
+      const names = [...card.matchAll(/class="t-name"[^>]*>([\s\S]*?)<\/span>/g)].map(m => velT(m[1]));
+      const logos = [...card.matchAll(/class="t-logo"[^>]*src="([^"]+)"/g)].map(m => m[1]);
+      if (names.length < 2) continue;
+      const sc = velT((card.match(/class="score-d[^"]*"[^>]*>([\s\S]*?)<\/div>/) || [])[1]).match(/(\d+)\s*-\s*(\d+)/);
+      const live = /\blv\b/.test(cls), fin = /\bft\b/.test(cls);
+      const st = (card.match(/data-status="([^"]*)"/) || [])[1] || "";
+      const el = (card.match(/data-elapsed="(\d+)"/) || [])[1] || "";
+      const time = velT((card.match(/class="score-time"[^>]*>([\s\S]*?)<\/span>/) || [])[1]);
+      if (!live && !fin && !time) continue;
+      out.push({ id: (href.match(/\/match\/([^/?#]+)/) || [])[1] || "", home: names[0], away: names[1], homeLogo: velLogo(logos[0]), awayLogo: velLogo(logos[1]), homeId: velId(logos[0]), awayId: velId(logos[1]),
+        homeGoals: sc ? sc[1] : "", awayGoals: sc ? sc[2] : "", status: live ? "live" : fin ? "finished" : "upcoming",
+        minute: live ? (st === "HT" ? "MT" : el ? el + "'" : "") : "", time: velRiyad(time), league, source: "velkoora" });
+    }
+  }
+  return out;
+}
+export function parseVelEvents(html) {
+  html = String(html).replace(/(class|href|src)=([^\s"'>]+)/g, '$1="$2"');
+  const out = [];
+  for (const row of html.split('class="event-row').slice(1)) {
+    const icon = velT((row.match(/class="event-icon"[^>]*>([\s\S]*?)<\/span>/) || [])[1]);
+    if (!icon.startsWith("⚽")) continue;
+    const note = velT((row.match(/class="event-assist"[^>]*style=[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
+    out.push({ minute: velT((row.match(/class="event-min"[^>]*>([\s\S]*?)<\/span>/) || [])[1]), player: velT((row.match(/class="event-player"[^>]*>([\s\S]*?)<\/div>/) || [])[1]),
+      assist: velT((row.match(/class="event-assist"(?![^>]*style)[^>]*>([\s\S]*?)<\/div>/) || [])[1]).replace(/^🅰\s*/, ""), type: /own/i.test(note) ? "csc" : /pen/i.test(note) ? "pen" : "but", teamId: velId((row.match(/class="event-team-logo"[^>]*src="([^"]+)"/) || [])[1]) });
+  }
+  return out;
+}
+
 // La page peut arriver « compressée » (guillemets retirés : class=TM_Name) : on accepte les deux écritures.
 const CL = (n) => 'class=["\']?' + n + '["\']?(?:\\s[^>]*)?>';
 const textOf = (re, s) => decode(firstMatch(re, s));
@@ -229,7 +273,7 @@ export default {
     if (request.method !== "GET") return reply({ error: "Méthode non autorisée." }, 405);
     const url = new URL(request.url), route = url.pathname.replace(/^\/+|\/+$/g, "");
     try {
-      if (route === "matches" || route === "player" || route === "basket") {
+      if (route === "matches" || route === "player" || route === "basket" || route === "football" || route === "events") {
         const refus = await premiumOuErreur(request, env);
         if (refus) return refus;
       }
@@ -252,6 +296,22 @@ export default {
           const r = await fetch(BASKET_URL, { headers: HEADERS });
           if (!r.ok) return reply({ error: "Scores de basket indisponibles (" + r.status + ")." }, 502);
           return reply({ games: parseBasket(await r.text()), updatedAt: new Date().toISOString() }, 200, 15);
+        });
+      }
+      if (route === "football") {
+        return await cached(request, 10, async () => {
+          const r = await fetch(VEL_URL, { headers: HEADERS });
+          if (!r.ok) return reply({ error: "Scores de football indisponibles (" + r.status + ")." }, 502);
+          return reply({ matches: parseVelFoot(await r.text()), updatedAt: new Date().toISOString() }, 200, 10);
+        });
+      }
+      if (route === "events") {
+        const id = (url.searchParams.get("m") || "").replace(/[^a-z0-9-]/gi, "").slice(0, 120);
+        if (!id) return reply({ error: "Match inconnu." }, 400);
+        return await cached(request, 15, async () => {
+          const r = await fetch(VEL_URL + "match/" + id, { headers: HEADERS });
+          if (!r.ok) return reply({ error: "Détails du match indisponibles (" + r.status + ")." }, 502);
+          return reply({ goals: parseVelEvents(await r.text()) }, 200, 15);
         });
       }
       if (route === "player") {
