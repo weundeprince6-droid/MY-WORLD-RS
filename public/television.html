@@ -719,6 +719,16 @@ body.tv-fullscreen #viewer #tvPane{position:absolute!important;inset:0!important
 @keyframes mwTick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 body.has-ticker #app,body.has-ticker.tv-fullscreen #app{height:calc(100vh - 32px)!important}
 body.has-ticker.tv-fullscreen #stage{height:calc(100vh - 32px)}
+/* Réserver la hauteur du bandeau défilant : les commandes TV restent entièrement visibles au-dessus */
+body.has-ticker #app{height:calc(100dvh - 32px)!important;max-height:calc(100dvh - 32px)!important;min-height:0!important}
+body.has-ticker #stage{height:100%!important;min-height:0!important;overflow:hidden!important}
+body.has-ticker #viewer{height:100%!important;min-height:0!important;overflow:hidden!important}
+body.has-ticker.tv-fullscreen #stage{height:calc(100dvh - 32px)!important;max-height:calc(100dvh - 32px)!important}
+body.has-ticker.tv-fullscreen #viewer{bottom:0!important;height:100%!important}
+body.has-ticker #tvPane .tv-shell{min-height:0!important;height:calc(100% - 52px)!important}
+body.has-ticker #tvPane .tv-main{min-height:0!important;overflow:hidden!important;padding-bottom:18px!important}
+body.has-ticker #tvPane .tv-bottom-bar{flex-shrink:0!important;margin-bottom:0!important}
+
 #mwAlertes{position:fixed;top:14px;right:14px;z-index:9500;display:grid;gap:10px;width:min(360px,calc(100vw - 28px))}
 .mw-goal{padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#0f3d2a,#0b1f17);border:2px solid #1fbf75;color:#fff;box-shadow:0 10px 30px #000a;animation:mwPop .35s ease-out}
 .mw-goal .g-t{font-size:12px;font-weight:900;letter-spacing:1px;color:#ffd166}
