@@ -2,6 +2,7 @@
 const { app, BrowserWindow, Menu, session } = require("electron");
 const fs = require("fs");
 const path = require("path");
+const activerConnexion = require("./connexion");
 
 const ADRESSE_PAR_DEFAUT = "http://192.168.1.1/index.html#";
 const PROTOCOLE = "monrouteur"; // permet au bouton de My World RS d'ouvrir l'application
@@ -42,7 +43,7 @@ function creerFenetre() {
   fenetre = new BrowserWindow({
     width: 1100, height: 750, title: "Mon Routeur",
     icon: path.join(__dirname, "icone.ico"),
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: path.join(__dirname, "preload.js") },
   });
   fenetre.webContents.on("did-fail-load", (_e, code, _desc, _url, cadrePrincipal) => {
     if (!cadrePrincipal || code === -3) return; // -3 : chargement simplement interrompu
@@ -76,6 +77,7 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOLE);
     adresse = lireAdresse();
     session.defaultSession.setPermissionRequestHandler((_c, _p, repondre) => repondre(false));
+    const connexion = activerConnexion(adresseLocale);
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: "Accueil du routeur", click: accueil },
       { label: "Retour", accelerator: "Alt+Left", click: () => fenetre?.webContents.goBack() },
@@ -84,6 +86,7 @@ if (!app.requestSingleInstanceLock()) {
         { role: "zoomIn", label: "Agrandir" }, { role: "zoomOut", label: "Réduire" },
         { role: "resetZoom", label: "Taille normale" }, { role: "togglefullscreen", label: "Plein écran" },
       ] },
+      { label: "Oublier le mot de passe", click: () => fenetre && connexion.oublier(fenetre) },
       { role: "quit", label: "Quitter" },
     ]));
     creerFenetre();

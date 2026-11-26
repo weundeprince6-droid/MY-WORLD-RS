@@ -1,7 +1,7 @@
 {
   "name": "mon-routeur",
   "productName": "Mon Routeur",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Mon Routeur : la page de votre routeur dans sa propre fenêtre, pour Windows (7, 8, 8.1, 10, 11)",
   "main": "main.js",
   "author": "My World RS",
@@ -18,7 +18,7 @@
   "build": {
     "appId": "app.myworldrs.monrouteur",
     "productName": "Mon Routeur",
-    "files": ["main.js", "erreur.html", "icone.ico", "package.json"],
+    "files": ["main.js", "preload.js", "connexion.js", "erreur.html", "icone.ico", "package.json"],
     "directories": { "output": "dist" },
     "win": { "target": "nsis", "icon": "icone.ico" },
     "nsis": {

@@ -42,6 +42,10 @@ jobs:
     needs: construire
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - uses: actions/download-artifact@v4
         with:
           name: mon-routeur
@@ -99,6 +103,18 @@ jobs:
           Stop-Process -Id $serveur.Id -Force
           exit 0
 
+      - name: Tester la connexion automatique dans l'application installée
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm install --no-save --prefix "$env:RUNNER_TEMP\essai" playwright-core@1.47.2
+          $env:NODE_PATH = "$env:RUNNER_TEMP\essai\node_modules"
+          $p = Start-Process ".\Mon-Routeur-Installation-x64.exe" -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installation : code $($p.ExitCode)" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Mon Routeur.exe" | Select-Object -First 1
+          node routeur-app/test/connexion.e2e.js $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Test de connexion automatique en échec" }
+
   publier:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: tester
@@ -117,7 +133,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          notes="La page du routeur s'affiche dans l'application, sans navigateur. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
+          notes="La page du routeur s'affiche dans l'application, sans navigateur, avec connexion automatique au choix. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
           if ! gh release view mon-routeur >/dev/null 2>&1; then
             gh release create mon-routeur --target "$GITHUB_SHA" --latest=false --title "Mon Routeur pour Windows" --notes "$notes"
           else
