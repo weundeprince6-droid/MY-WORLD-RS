@@ -1,0 +1,47 @@
+# Fabrique l'application Windows « Mon Routeur » et la publie dans l'onglet Releases du dépôt.
+# Lancement : automatique après un changement sur main, ou GitHub > Actions > Run workflow.
+name: Application Windows Mon Routeur
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "routeur-app/**"
+      - ".github/workflows/build-routeur.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mon-routeur
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - name: Construire MonRouteur.exe
+        working-directory: routeur-app
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          go vet ./...
+          go build -trimpath -ldflags "-s -w -H=windowsgui" -o MonRouteur.exe .
+      - name: Publier (adresse de téléchargement fixe)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view mon-routeur >/dev/null 2>&1; then
+            gh release create mon-routeur --target "$GITHUB_SHA" --latest=false \
+              --title "Mon Routeur pour Windows" \
+              --notes "Application Windows 64 bits : téléchargez MonRouteur.exe puis double-cliquez."
+          fi
+          gh release upload mon-routeur routeur-app/MonRouteur.exe --clobber
