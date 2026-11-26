@@ -1,6 +1,7 @@
 # Publie le site (dossier public) sur GitHub Pages : https://weundeprince6-droid.github.io/MY-WORLD-RS/
 # Activation unique : GitHub > Settings > Pages > Source : « GitHub Actions ».
 # Relance technique : nouveau run indépendant pour éviter les artefacts dupliqués d'une tentative précédente.
+# Chaque push crée un nouveau run Pages avec un seul artefact propre.
 name: Publier sur GitHub Pages
 
 on:
