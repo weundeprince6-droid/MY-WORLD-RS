@@ -1,7 +1,7 @@
 {
   "name": "mon-routeur",
   "productName": "Mon Routeur",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Mon Routeur : la page de votre routeur dans sa propre fenêtre, pour Windows (7, 8, 8.1, 10, 11)",
   "main": "main.js",
   "author": "My World RS",
@@ -9,7 +9,10 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win nsis --x64 --publish never && electron-builder --win nsis --ia32 --publish never"
+    "build": "electron-builder --win nsis --x64 --publish never -c.publish.channel=x64 && electron-builder --win nsis --ia32 --publish never -c.publish.channel=ia32"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
   },
   "devDependencies": {
     "electron": "22.3.27",
@@ -18,7 +21,7 @@
   "build": {
     "appId": "app.myworldrs.monrouteur",
     "productName": "Mon Routeur",
-    "files": ["main.js", "preload.js", "connexion.js", "erreur.html", "icone.ico", "package.json"],
+    "files": ["main.js", "preload.js", "connexion.js", "mise-a-jour.js", "erreur.html", "icone.ico", "package.json"],
     "directories": { "output": "dist" },
     "win": { "target": "nsis", "icon": "icone.ico" },
     "nsis": {
@@ -28,6 +31,11 @@
       "createDesktopShortcut": "always",
       "include": "installateur.nsh",
       "artifactName": "Mon-Routeur-Installation-${arch}.${ext}"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/weundeprince6-droid/MY-WORLD-RS/releases/download/mon-routeur/",
+      "useMultipleRangeRequest": false
     },
     "compression": "maximum",
     "electronLanguages": ["fr", "en-US"]

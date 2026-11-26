@@ -31,11 +31,26 @@ jobs:
         working-directory: routeur-app
         run: |
           npm install
-          npm run build
+          # Chaque construction porte un numéro plus grand : les applications installées voient la mise à jour.
+          for arch in x64 ia32; do
+            npx electron-builder --win nsis --$arch --publish never -c.publish.channel=$arch -c.extraMetadata.version="2.2.${{ github.run_number }}"
+          done
+          # Version fictive plus récente, utilisée uniquement pour tester la mise à jour.
+          npx electron-builder --win nsis --x64 --publish never -c.publish.channel=x64 -c.extraMetadata.version=9.9.9 -c.directories.output=dist-essai
       - uses: actions/upload-artifact@v4
         with:
           name: mon-routeur
-          path: routeur-app/dist/Mon-Routeur-Installation-*.exe
+          path: |
+            routeur-app/dist/Mon-Routeur-Installation-*.exe
+            routeur-app/dist/x64.yml
+            routeur-app/dist/ia32.yml
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mon-routeur-essai
+          path: |
+            routeur-app/dist-essai/Mon-Routeur-Installation-x64.exe
+            routeur-app/dist-essai/x64.yml
           if-no-files-found: error
 
   tester:
@@ -115,6 +130,39 @@ jobs:
           node routeur-app/test/connexion.e2e.js $exe.FullName
           if ($LASTEXITCODE -ne 0) { throw "Test de connexion automatique en échec" }
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: mon-routeur-essai
+          path: essai-maj
+      - name: Tester une mise à jour de l'application installée
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($f in "x64.yml", "ia32.yml") { if (-not (Test-Path $f)) { throw "Fichier de mise à jour absent : $f" } }
+          $env:NODE_PATH = "$env:RUNNER_TEMP\essai\node_modules"
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Mon Routeur.exe" | Select-Object -First 1
+          Write-Host "Version installée : $($exe.VersionInfo.ProductVersion)"
+          # Pour ce test seulement, l'application installée cherche ses mises à jour sur ce serveur local.
+          $reglage = Join-Path $exe.DirectoryName "resources\app-update.yml"
+          (Get-Content $reglage) -replace '^url:.*', 'url: http://127.0.0.1:8100/' | Set-Content $reglage
+          Get-Content $reglage
+          $serveur = Start-Process python -ArgumentList "-m", "http.server", "8100", "--bind", "127.0.0.1", "--directory", "essai-maj" -PassThru
+          node routeur-app/test/mise-a-jour.e2e.js $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Test de mise à jour en échec" }
+          $version = ""
+          for ($i = 0; $i -lt 120 -and $version -notlike "9.9.9*"; $i++) {
+            Start-Sleep 2
+            if (Test-Path $exe.FullName) { $version = (Get-Item $exe.FullName).VersionInfo.ProductVersion }
+          }
+          Stop-Process -Id $serveur.Id -Force
+          if ($version -notlike "9.9.9*") { throw "Mise à jour non installée (version : $version)" }
+          Start-Sleep 10
+          if (-not (Test-Path "$env:APPDATA\Mon Routeur\connexion.bin")) { throw "Mot de passe enregistré perdu" }
+          if (-not (Test-Path ([Environment]::GetFolderPath("Desktop") + "\Mon Routeur.lnk"))) { throw "Raccourci perdu" }
+          if (-not (Test-Path "HKCU:\Software\Classes\monrouteur")) { throw "Lien monrouteur:// perdu" }
+          Write-Host "Mise à jour vers $version : OK"
+          exit 0
+
   publier:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: tester
@@ -133,12 +181,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          notes="La page du routeur s'affiche dans l'application, sans navigateur, avec connexion automatique au choix. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
+          notes="La page du routeur s'affiche dans l'application, sans navigateur, avec connexion automatique au choix. L'application propose ensuite elle-même ses mises à jour. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
           if ! gh release view mon-routeur >/dev/null 2>&1; then
             gh release create mon-routeur --target "$GITHUB_SHA" --latest=false --title "Mon Routeur pour Windows" --notes "$notes"
           else
             gh release edit mon-routeur --notes "$notes"
           fi
           gh release upload mon-routeur *.exe --clobber
+          # En dernier : les applications installées lisent ces fichiers pour détecter la nouvelle version.
+          gh release upload mon-routeur x64.yml ia32.yml --clobber
           # L'ancien exécutable sans installation ouvrait le navigateur : on le retire.
           gh release delete-asset mon-routeur MonRouteur.exe --yes || true

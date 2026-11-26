@@ -6,6 +6,9 @@
   RMDir "$LOCALAPPDATA\Programs\Mon Routeur"
 !macroend
 
+; Pendant une mise à jour, le lien monrouteur:// est conservé.
 !macro customUnInstall
-  DeleteRegKey HKCU "Software\Classes\monrouteur"
+  ${ifNot} ${isUpdated}
+    DeleteRegKey HKCU "Software\Classes\monrouteur"
+  ${endif}
 !macroend
