@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Mon Routeur</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-wrap:wrap;background:#0c1512;color:#eaf5ef;font-family:"Segoe UI",Inter,Arial,sans-serif}
+  [hidden]{display:none!important}
+  nav{flex:1 0 220px;max-width:100%;padding:28px 18px;background:#111d19;display:flex;flex-direction:column;gap:6px}
+  .marque{font-size:22px;font-weight:700;padding:0 12px}
+  .sous{font-size:12px;color:#9db5aa;padding:0 12px 24px}
+  nav a,nav button{display:block;text-align:left;padding:13px 12px;border:0;border-radius:10px;background:none;color:#eaf5ef;font:inherit;font-size:15px;text-decoration:none;cursor:pointer}
+  nav a:hover,nav button:hover{background:#16251f}
+  nav .actif,nav .actif:hover{background:#3ddc97;color:#06231a;font-weight:600}
+  main{flex:999 1 560px;min-width:0;padding:28px 32px;display:flex;flex-direction:column;gap:20px}
+  header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px}
+  h1{margin:0;font-size:30px}
+  h2{margin:0 0 12px;font-size:18px}
+  .discret{color:#9db5aa;font-size:14px}
+  .bouton{min-height:44px;padding:0 20px;border-radius:10px;border:1px solid #365248;background:none;color:#eaf5ef;font:600 14px "Segoe UI",Arial,sans-serif;cursor:pointer}
+  .plein{border:0;background:#3ddc97;color:#06231a}
+  .alerte{padding:14px 18px;border-radius:12px;background:#3a2a0c;color:#ffd98a;font-size:14px;font-weight:600;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+  .rangee{display:flex;flex-wrap:wrap;gap:20px}
+  .carte{background:#16251f;border-radius:18px;padding:22px 26px}
+  .grande{flex:2 1 400px;display:flex;flex-direction:column;gap:22px}
+  .colonne{flex:1 1 240px;display:flex;flex-direction:column;gap:20px}
+  .ligne{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .point{display:inline-block;width:10px;height:10px;border-radius:50%;background:#6b8278;margin-right:10px}
+  .point.ok{background:#3ddc97}.point.non{background:#ff7a6b}
+  #reseau{font-size:84px;line-height:1;font-weight:700;color:#3ddc97}
+  .barres{display:flex;align-items:flex-end;gap:10px;height:80px}
+  .barres span{width:18px;border-radius:4px;background:#2c433a}
+  .barres span.pleine{background:#3ddc97}
+  .deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .valeur{font-size:26px}
+  .gros{font-size:42px}
+  .jauge{height:10px;border-radius:6px;background:#2c433a;margin-top:12px}
+  .jauge div{height:10px;border-radius:6px;background:#3ddc97;width:0}
+  .faible .gros{color:#ffd98a}.faible .jauge div{background:#ffc24d}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #263b33;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<nav aria-label="Menu principal">
+  <div class="marque">Mon Routeur</div>
+  <div class="sous">My World RS</div>
+  <a class="actif" href="#accueil">Accueil</a>
+  <a href="#appareils-liste">Appareils</a>
+  <a href="#wifi">Wi-Fi</a>
+  <button type="button" data-action="origine">Réglages ↗</button>
+  <button type="button" data-action="diagnostic">Diagnostic</button>
+</nav>
+<main id="accueil">
+  <header>
+    <div><h1>Bonjour</h1><div class="discret" id="sousTitre">Recherche du routeur…</div></div>
+    <button type="button" class="bouton" data-action="redemarrer">Redémarrer le routeur</button>
+  </header>
+  <div class="alerte" role="status" id="absent" hidden><span id="motif"></span>
+    <span><button type="button" class="bouton" data-action="actualiser">Réessayer</button> <button type="button" class="bouton" data-action="origine">Page d'origine</button> <button type="button" class="bouton" data-action="diagnostic">Diagnostic</button></span></div>
+  <div class="alerte" role="status" id="batterieFaible" hidden></div>
+  <section class="rangee">
+    <div class="carte grande">
+      <div class="ligne"><strong><span class="point" id="point"></span><span id="etat">En attente</span></strong><span class="discret" id="operateur"></span></div>
+      <div class="ligne"><div id="reseau">—</div><div class="barres" id="signal" role="img" aria-label="Signal inconnu"><span style="height:18px"></span><span style="height:33px"></span><span style="height:48px"></span><span style="height:64px"></span><span style="height:80px"></span></div></div>
+      <div class="deux">
+        <div><div class="discret">Durée de connexion</div><div class="valeur" id="duree">—</div></div>
+        <div><div class="discret">Consommation</div><div class="valeur" id="octets">—</div><div class="discret" id="portee"></div></div>
+      </div>
+    </div>
+    <div class="colonne">
+      <div class="carte" id="carteBatterie"><div class="discret">Batterie</div><div class="gros" id="batterie">—</div><div class="jauge"><div id="jauge"></div></div></div>
+      <div class="carte"><div class="discret">Appareils connectés</div><div class="gros" id="appareils">—</div></div>
+    </div>
+  </section>
+  <section class="carte" id="appareils-liste"><h2>Appareils</h2>
+    <div id="connexionRequise"><p class="discret">La liste demande la connexion administrateur.</p><button type="button" class="bouton plein" data-action="connexion">Se connecter</button></div>
+    <ul id="liste"></ul>
+  </section>
+  <section class="carte" id="wifi"><div class="ligne"><h2>Wi-Fi</h2><button type="button" class="bouton plein" data-action="origine">Gérer le Wi-Fi</button></div><ul id="reseaux"></ul></section>
+</main>
+<script src="tableau.js"></script>
+</body>
+</html>

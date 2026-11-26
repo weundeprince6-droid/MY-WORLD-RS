@@ -5,7 +5,7 @@ const path = require("path");
 
 const DELAI_VERIFICATION = 8000;
 
-module.exports = function activerConnexion(adresseLocale) {
+module.exports = function activerConnexion(adresseLocale, fenetrePrincipale) {
   const fichier = () => path.join(app.getPath("userData"), "connexion.bin");
   let saisie = null;   // saisie manuelle en attente de vérification
   let essai = null;    // connexion automatique en attente de vérification
@@ -19,7 +19,11 @@ module.exports = function activerConnexion(adresseLocale) {
     const url = e.senderFrame?.url || "";
     return adresseLocale(url) ? new URL(url).host : null;
   }
-  const message = (contenu, options) => dialog.showMessageBox(BrowserWindow.fromWebContents(contenu), options);
+  // La page d'origine est souvent cachée : le message s'affiche alors sur le tableau de bord.
+  const message = (contenu, options) => {
+    const f = BrowserWindow.fromWebContents(contenu);
+    return dialog.showMessageBox(f?.isVisible() ? f : fenetrePrincipale(), options);
+  };
   function verifierPlusTard(contenu) {
     setTimeout(() => { if (!contenu.isDestroyed()) contenu.send("connexion:verifier"); }, DELAI_VERIFICATION);
   }
@@ -34,6 +38,11 @@ module.exports = function activerConnexion(adresseLocale) {
     essai = { id: e.sender.id };
     verifierPlusTard(e.sender);
     return c.valeurs;
+  });
+
+  ipcMain.handle("connexion:existe", (e) => {
+    const c = lire();
+    return Boolean(c && !bloque && c.hote === hote(e));
   });
 
   ipcMain.on("connexion:saisie", (e, valeurs) => {

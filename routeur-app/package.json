@@ -1,8 +1,8 @@
 {
   "name": "mon-routeur",
   "productName": "Mon Routeur",
-  "version": "2.2.0",
-  "description": "Mon Routeur : la page de votre routeur dans sa propre fenêtre, pour Windows (7, 8, 8.1, 10, 11)",
+  "version": "3.0.0",
+  "description": "Mon Routeur : votre tableau de bord pour le routeur, pour Windows (7, 8, 8.1, 10, 11)",
   "main": "main.js",
   "author": "My World RS",
   "license": "UNLICENSED",
@@ -21,7 +21,7 @@
   "build": {
     "appId": "app.myworldrs.monrouteur",
     "productName": "Mon Routeur",
-    "files": ["main.js", "preload.js", "connexion.js", "mise-a-jour.js", "erreur.html", "icone.ico", "package.json"],
+    "files": ["main.js", "preload.js", "connexion.js", "mise-a-jour.js", "donnees.js", "interpretation.js", "tableau.html", "tableau.js", "tableau-preload.js", "erreur.html", "icone.ico", "package.json"],
     "directories": { "output": "dist" },
     "win": { "target": "nsis", "icon": "icone.ico" },
     "nsis": {

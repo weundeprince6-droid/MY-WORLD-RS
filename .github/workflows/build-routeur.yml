@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Vérifier la lecture des données
+        run: node routeur-app/test/interpretation.test.js
       - name: Installer et construire
         shell: bash
         working-directory: routeur-app
@@ -33,7 +35,7 @@ jobs:
           npm install
           # Chaque construction porte un numéro plus grand : les applications installées voient la mise à jour.
           for arch in x64 ia32; do
-            npx electron-builder --win nsis --$arch --publish never -c.publish.channel=$arch -c.extraMetadata.version="2.2.${{ github.run_number }}"
+            npx electron-builder --win nsis --$arch --publish never -c.publish.channel=$arch -c.extraMetadata.version="3.0.${{ github.run_number }}"
           done
           # Version fictive plus récente, utilisée uniquement pour tester la mise à jour.
           npx electron-builder --win nsis --x64 --publish never -c.publish.channel=x64 -c.extraMetadata.version=9.9.9 -c.directories.output=dist-essai
@@ -181,7 +183,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          notes="La page du routeur s'affiche dans l'application, sans navigateur, avec connexion automatique au choix. L'application propose ensuite elle-même ses mises à jour. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
+          notes="Votre propre tableau de bord du routeur, avec connexion automatique au choix ; la page d'origine reste disponible. L'application propose ensuite elle-même ses mises à jour. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
           if ! gh release view mon-routeur >/dev/null 2>&1; then
             gh release create mon-routeur --target "$GITHUB_SHA" --latest=false --title "Mon Routeur pour Windows" --notes "$notes"
           else
