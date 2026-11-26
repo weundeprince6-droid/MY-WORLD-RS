@@ -20,35 +20,22 @@ permissions:
 
 jobs:
   construire:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      # Go 1.20 : dernière version compatible avec Windows 7, 8 et 8.1.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-node@v4
         with:
-          go-version: "1.20"
-          cache: false
-      - name: Installer NSIS
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y nsis
-      - name: Construire l'application et les installateurs
+          node-version: 20
+      - name: Installer et construire
+        shell: bash
         working-directory: routeur-app
         run: |
-          GOOS=windows GOARCH=amd64 go vet ./...
-          for cible in x64:amd64 ia32:386; do
-            arch="${cible%:*}"
-            CGO_ENABLED=0 GOOS=windows GOARCH="${cible#*:}" \
-              go build -trimpath -ldflags "-s -w -H=windowsgui" -o "dist/$arch/MonRouteur.exe" .
-            makensis -V2 -DARCH="$arch" -DVERSION="${{ github.run_number }}" installateur.nsi
-          done
-          cp dist/x64/MonRouteur.exe dist/MonRouteur.exe
+          npm install
+          npm run build
       - uses: actions/upload-artifact@v4
         with:
           name: mon-routeur
-          path: |
-            routeur-app/dist/Mon-Routeur-Installation-*.exe
-            routeur-app/dist/MonRouteur.exe
+          path: routeur-app/dist/Mon-Routeur-Installation-*.exe
           if-no-files-found: error
 
   tester:
@@ -58,24 +45,59 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: mon-routeur
-      - name: Installer puis désinstaller (64 et 32 bits)
+      - name: Installer, ouvrir un faux routeur dans l'application, désinstaller
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
-          $dossier = "$env:LOCALAPPDATA\Programs\Mon Routeur"
           $bureau = [Environment]::GetFolderPath("Desktop")
+          $ancien = "$env:LOCALAPPDATA\Programs\Mon Routeur\Desinstaller.exe"
+
+          # Version actuellement publiée, pour vérifier la mise à jour par-dessus elle.
+          gh release download mon-routeur --repo $env:GITHUB_REPOSITORY --pattern "Mon-Routeur-Installation-x64.exe" --dir publie
+          if ($LASTEXITCODE -eq 0) { Start-Process ".\publie\Mon-Routeur-Installation-x64.exe" -ArgumentList "/S" -Wait }
+
+          @'
+          import http.server
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  with open("visites.log", "a") as f: f.write(self.path + " | " + self.headers.get("User-Agent", "") + "\n")
+                  self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers()
+                  self.wfile.write(b"<h1>Faux routeur</h1>")
+          http.server.ThreadingHTTPServer(("127.0.0.1", 8099), H).serve_forever()
+          '@ | Set-Content faux_routeur.py
+          $serveur = Start-Process python -ArgumentList "faux_routeur.py" -PassThru
+          New-Item -ItemType Directory -Force "$env:APPDATA\Mon Routeur" | Out-Null
+          Set-Content "$env:APPDATA\Mon Routeur\routeur.txt" "http://127.0.0.1:8099/index.html"
+
           foreach ($arch in "x64", "ia32") {
+            Remove-Item visites.log -ErrorAction SilentlyContinue
             $p = Start-Process ".\Mon-Routeur-Installation-$arch.exe" -ArgumentList "/S" -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "Installation $arch : code $($p.ExitCode)" }
-            foreach ($f in "$dossier\MonRouteur.exe", "$dossier\Desinstaller.exe", "$bureau\Mon Routeur.lnk") {
-              if (-not (Test-Path $f)) { throw "Absent après installation $arch : $f" }
-            }
-            Start-Process "$dossier\Desinstaller.exe" -ArgumentList "/S", "_?=$dossier" -Wait
-            foreach ($f in "$dossier\MonRouteur.exe", "$bureau\Mon Routeur.lnk") {
-              if (Test-Path $f) { throw "Encore présent après désinstallation $arch : $f" }
-            }
-            Write-Host "Installation et désinstallation $arch : OK"
+            if (Test-Path $ancien) { throw "L'ancienne version est encore installée" }
+            $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Mon Routeur.exe" | Select-Object -First 1
+            if (-not $exe) { throw "Application absente après installation $arch" }
+            if (-not (Test-Path "$bureau\Mon Routeur.lnk")) { throw "Raccourci du bureau absent ($arch)" }
+
+            Start-Process $exe.FullName
+            for ($i = 0; $i -lt 60 -and -not (Test-Path visites.log); $i++) { Start-Sleep 1 }
+            Start-Sleep 3
+            if (-not (Test-Path visites.log)) { throw "L'application $arch n'a pas ouvert la page" }
+            $visites = Get-Content visites.log -Raw
+            Write-Host $visites
+            if ($visites -notmatch "/index.html .*Electron/") { throw "La page n'a pas été ouverte par l'application ($arch)" }
+            if (-not (Test-Path "HKCU:\Software\Classes\monrouteur")) { throw "Lien monrouteur:// non enregistré ($arch)" }
+
+            Get-Process "Mon Routeur" -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 3
+            $desinstaller = Join-Path $exe.DirectoryName "Uninstall Mon Routeur.exe"
+            Start-Process $desinstaller -ArgumentList "/S", "_?=$($exe.DirectoryName)" -Wait
+            if (Test-Path $exe.FullName) { throw "Encore présent après désinstallation $arch" }
+            Write-Host "Test $arch : OK"
           }
+          Stop-Process -Id $serveur.Id -Force
+          exit 0
 
   publier:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -95,10 +117,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          notes="Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer. MonRouteur.exe est la version 64 bits sans installation."
+          notes="La page du routeur s'affiche dans l'application, sans navigateur. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
           if ! gh release view mon-routeur >/dev/null 2>&1; then
             gh release create mon-routeur --target "$GITHUB_SHA" --latest=false --title "Mon Routeur pour Windows" --notes "$notes"
           else
             gh release edit mon-routeur --notes "$notes"
           fi
           gh release upload mon-routeur *.exe --clobber
+          # L'ancien exécutable sans installation ouvrait le navigateur : on le retire.
+          gh release delete-asset mon-routeur MonRouteur.exe --yes || true
