@@ -309,7 +309,7 @@ body.tv-fullscreen #viewer #tvPane{position:absolute;inset:0;width:100%;height:1
 #tvPane .tv-now-bar strong{font-size:14px}
 #tvPane .tv-now-bar small{color:#aeb8c8;font-size:11px}
 #tvPane .tv-now-bar a{margin-left:auto;color:#f3bd4d;font-size:11px;text-decoration:none}
-#tvPane .tv-help{margin:0;padding:0 3px;color:#aab5c6;font-size:11px}
+#tvPane .tv-help{margin:0;padding:0 3px;color:#aab5c6;font-size:11px}#tvPane #tvStatus{display:none!important}
 #tvPane .tv-bottom-bar{display:flex;align-items:center;gap:9px;min-height:72px;padding:10px 12px;background:#111a28;border:1px solid #29364a;border-radius:12px}
 #tvPane .tv-bottom-bar{position:relative}
 #tvPane .tv-quota-toggle{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;min-width:90px;padding:10px 12px;border:1px solid #46546a;border-radius:9px;background:#1a2535;color:#f4bd43;font-size:14px}
@@ -4146,7 +4146,7 @@ function renderResume() {
     }
     for (const e of groupes.values()) {
       const cat = TV_FREE_BY_COUNTRY[e.country] || TV_FREE_THEME[e.theme] || 'Divertissement';
-      tvStations['f' + tvHash(e.urls[0])] = { name: tvEscape(e.name), category: cat, language: e.country, hls: e.urls[0], alts: e.urls.slice(1, 6), official: e.urls[0], free: true, url: '', note: 'Flux direct hors YouTube, limité à 480p pour économiser vos données. Si la chaîne ne démarre pas, elle est peut-être hors ligne ou bloquée dans votre région.' };
+      tvStations['f' + tvHash(e.urls[0])] = { name: tvEscape(e.name), category: cat, language: e.country, hls: e.urls[0], alts: e.urls.slice(1, 6), official: e.urls[0], free: true, url: '', note: '' };
     }
   }
   let tvFreeLoading = null;
