@@ -327,7 +327,41 @@ body.tv-fullscreen #viewer #tvPane{position:absolute;inset:0;width:100%;height:1
 #tvPane .tv-bottom-spacer{flex:1}
 #tvPane .tv-quality-control{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);white-space:nowrap}#tvPane #tvResolution{padding:6px 8px;font-size:12px;min-width:104px;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px}
 #tvPane .tv-volume-label{font-size:11px;color:#aab5c6}
-#tvPane .tv-count{color:#f3bd4d;border-color:#594827;font-size:11px}
+#tvPane .tv-count{display:none!important}
+#tvPane .tv-bottom-bar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:14px 16px!important;margin-top:2px;
+  border:1px solid rgba(117,145,181,.24);border-radius:17px;
+  background:linear-gradient(145deg,#111d2d 0%,#0b1421 100%);
+  box-shadow:0 10px 28px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.035);
+}
+#tvPane .tv-bottom-bar>button{
+  min-width:62px;min-height:58px;padding:9px 12px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  border:1px solid rgba(130,153,184,.18);border-radius:12px;
+  background:linear-gradient(180deg,#1a2a3e,#111d2d);color:#e8eef8;
+  font-size:19px;cursor:pointer;transition:background .18s,border-color .18s,transform .18s,box-shadow .18s;
+}
+#tvPane .tv-bottom-bar>button:hover{transform:translateY(-1px);border-color:#d5a33b;background:#21334b}
+#tvPane .tv-bottom-bar>button span{font-size:10px;font-weight:650;letter-spacing:.25px}
+#tvPane .tv-bottom-bar>button.on{border-color:#d5a33b;background:linear-gradient(180deg,rgba(213,163,59,.2),rgba(213,163,59,.08));color:#f4bd43;box-shadow:0 0 0 2px rgba(213,163,59,.08)}
+#tvPane .tv-bottom-bar .tv-channel-nav{display:flex;align-items:center;gap:8px;padding:0 10px;border-left:1px solid rgba(130,153,184,.18);border-right:1px solid rgba(130,153,184,.18)}
+#tvPane .tv-bottom-bar .tv-channel-nav button{
+  min-height:42px;padding:9px 13px;border:1px solid rgba(130,153,184,.22);
+  border-radius:10px;background:#14243a;color:#f4f6fb;font-size:12px;font-weight:700;white-space:nowrap;
+}
+#tvPane .tv-bottom-bar .tv-channel-nav button:hover{border-color:#d5a33b;color:#f4bd43}
+#tvPane .tv-quality-control{padding:8px 10px;border-radius:10px;background:rgba(5,12,22,.38);border:1px solid rgba(130,153,184,.16);font-size:11px;font-weight:650}
+#tvPane #tvResolution{min-height:38px;padding:7px 11px;border-radius:9px;border-color:rgba(130,153,184,.28);background:#111e30;color:#f4f6fb}
+#tvPane .tv-bottom-bar .tv-quota-toggle{min-width:62px}
+#tvPane .tv-bottom-spacer{flex:1;min-width:8px}
+#tvPane .tv-volume-label{max-width:145px;padding-left:12px;border-left:1px solid rgba(130,153,184,.18);line-height:1.5}
+@media(max-width:1100px){
+ #tvPane .tv-bottom-bar{gap:7px;padding:10px!important}
+ #tvPane .tv-bottom-bar .tv-channel-nav{padding:0 6px}
+ #tvPane .tv-bottom-bar .tv-channel-nav button{padding:8px 9px}
+ #tvPane .tv-bottom-bar .tv-volume-label{max-width:110px}
+}
 @media(max-width:850px){
  #viewer #tvPane{overflow:auto;flex-direction:column}
  #tvPane .tv-sidebar{width:100%;max-width:none;min-width:0;max-height:38vh;border-radius:12px 12px 0 0}
@@ -1658,7 +1692,7 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
              <div id="tvDailyQuota" class="tv-quota-popover" role="status" aria-live="polite" hidden><div class="tv-quota-head"><strong id="tvQuotaText">📊 Limite TV : chargement…</strong><button id="tvQuotaRenew" type="button">＋ Ajouter 2 h</button></div><div class="tv-quota-track"><div id="tvQuotaProgress"></div></div><small id="tvQuotaDetail">Compteur préventif · qualité 480p estimée</small></div>
             <div class="tv-bottom-spacer"></div>
             <span class="tv-volume-label">Le volume se règle dans le lecteur YouTube.</span>
-            <span class="tv-count">8 chaînes disponibles</span>
+            
           </div>
         </main>
         </div>
@@ -4123,7 +4157,7 @@ function renderResume() {
     const info = $('tvFreeInfo');
     let cache = null; try { cache = JSON.parse(localStorage.getItem(TV_FREE_CACHE) || 'null'); } catch {}
     if (cache && Array.isArray(cache.list) && !force && Date.now() - cache.t < TV_FREE_TTL) {
-      tvAddFree(cache.list); if (info) info.textContent = Object.values(tvStations).filter(x => x.free).length + ' chaînes gratuites hors YouTube ajoutées.'; tvFilterList(); return Promise.resolve();
+      tvAddFree(cache.list); if (info) info.textContent = 'Chaînes gratuites hors YouTube ajoutées.'; tvFilterList(); return Promise.resolve();
     }
     if (info) info.textContent = 'Chargement des chaînes gratuites…';
     tvFilterList();
