@@ -122,6 +122,21 @@ export function parseVelEvents(html) {
   return out;
 }
 
+
+// Historique : tous les matchs d'une date (JSON de VelKoora) avec score, tirs au but et statut.
+const VEL_LIVE = new Set(["1H", "2H", "HT", "ET", "BT", "P", "LIVE", "INT"]);
+const VEL_FIN = new Set(["FT", "AET", "PEN", "AWD", "WO"]);
+export function parseVelJour(json) {
+  const arr = Array.isArray(json && json.matches) ? json.matches : [];
+  return arr.map((m) => {
+    const st = String(m.status || "").toUpperCase(), hhmm = String(m.match_date || "").slice(11, 16);
+    const status = VEL_FIN.has(st) ? "finished" : VEL_LIVE.has(st) ? "live" : st === "NS" || st === "TBD" ? "upcoming" : "postponed";
+    return { id: String(m.slug || ""), home: String(m.home_name || ""), away: String(m.away_name || ""), homeLogo: String(m.home_logo || ""), awayLogo: String(m.away_logo || ""), homeId: String(m.home_id || ""), awayId: String(m.away_id || ""),
+      homeGoals: m.score_home == null ? "" : String(m.score_home), awayGoals: m.score_away == null ? "" : String(m.score_away), penHome: m.pen_home == null ? "" : String(m.pen_home), penAway: m.pen_away == null ? "" : String(m.pen_away),
+      status, rawStatus: st, time: velRiyad(hhmm), league: String(m.league_name || ""), leagueId: String(m.league_id || ""), leagueLogo: String(m.league_logo || ""), round: String(m.league_round || ""), venue: String(m.venue || ""), priority: Number(m.priority) || 0, date: String(m.match_date || "").slice(0, 10) };
+  }).filter((m) => m.home && m.away);
+}
+
 // La page peut arriver « compressée » (guillemets retirés : class=TM_Name) : on accepte les deux écritures.
 const CL = (n) => 'class=["\']?' + n + '["\']?(?:\\s[^>]*)?>';
 const textOf = (re, s) => decode(firstMatch(re, s));
@@ -273,7 +288,7 @@ export default {
     if (request.method !== "GET") return reply({ error: "Méthode non autorisée." }, 405);
     const url = new URL(request.url), route = url.pathname.replace(/^\/+|\/+$/g, "");
     try {
-      if (route === "matches" || route === "player" || route === "basket" || route === "football" || route === "events") {
+      if (route === "matches" || route === "player" || route === "basket" || route === "football" || route === "events" || route === "history") {
         const refus = await premiumOuErreur(request, env);
         if (refus) return refus;
       }
@@ -303,6 +318,18 @@ export default {
           const r = await fetch(VEL_URL, { headers: HEADERS });
           if (!r.ok) return reply({ error: "Scores de football indisponibles (" + r.status + ")." }, 502);
           return reply({ matches: parseVelFoot(await r.text()), updatedAt: new Date().toISOString() }, 200, 10);
+        });
+      }
+      if (route === "history") {
+        const d = url.searchParams.get("date") || "";
+        const t = Date.parse(d + "T00:00:00Z");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !(t >= Date.parse("2020-01-01T00:00:00Z")) || t > Date.now() + 8 * 864e5) return reply({ error: "Date invalide." }, 400);
+        const passe = t < Date.now() - 2 * 864e5, ttl = passe ? 3600 : 15;
+        return await cached(request, ttl, async () => {
+          const r = await fetch(VEL_URL + "?date=" + d + "&ajax=1", { headers: { ...HEADERS, "X-Requested-With": "XMLHttpRequest", Accept: "application/json,text/plain,*/*" } });
+          if (!r.ok) return reply({ error: "Historique indisponible (" + r.status + ")." }, 502);
+          let j; try { j = JSON.parse(await r.text()); } catch (e) { return reply({ error: "Réponse d'historique illisible." }, 502); }
+          return reply({ date: d, matches: parseVelJour(j) }, 200, ttl);
         });
       }
       if (route === "events") {

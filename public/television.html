@@ -1674,7 +1674,8 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
         </div>
       </section>
       <section id="matchsPane" class="vue-liste" hidden>
-        <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsToTv" type="button">📺 Retour à la TV</button><button id="matchsBack" type="button">← Mes fichiers</button><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button><button id="matchsBasket" type="button" title="Afficher les scores et le programme de basketball VelKoora">🏀 Basketball</button></div>
+        <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsToTv" type="button">📺 Retour à la TV</button><button id="matchsBack" type="button">← Mes fichiers</button><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button><button id="matchsBasket" type="button" title="Afficher les scores et le programme de basketball VelKoora">🏀 Basketball</button>
+          <button id="matchsHist" type="button" title="Revoir les matchs passés : choisissez une date">📅 Historique</button></div>
         <p class="matchs-help" id="matchsHelp">Choisissez un match : seule la vidéo s’affiche, sans le site autour, et vous pouvez la mettre en plein écran. Les heures sont celles du site Kooralive. Si un match ne démarre pas, essayez un autre serveur ou « Site complet ».</p>
         <div id="matchsGrid" aria-live="polite"></div>
         <div id="matchsPlayer">
@@ -4598,6 +4599,66 @@ function renderResume() {
  }
  let matchsLoadSeq = 0;
 
+
+ let matchsModeHist = false, matchsHistDate = '', matchsHistQ = '', matchsHistListe = [];
+ const matchsLigues = {'39':'Premier League (Angleterre)','140':'Liga (Espagne)','135':'Serie A (Italie)','78':'Bundesliga (Allemagne)','61':'Ligue 1 (France)','2':'Ligue des champions','3':'Ligue Europa','848':'Ligue Europa Conférence','88':'Eredivisie (Pays-Bas)','94':'Liga portugaise','203':'Süper Lig (Turquie)','307':"Championnat d'Arabie saoudite",'233':"Championnat d'Égypte",'12':'Ligue des champions CAF','20':'Coupe de la Confédération CAF','6':"Coupe d'Afrique des nations",'1':'Coupe du monde','4':"Championnat d'Europe",'5':'Ligue des nations','10':'Matchs amicaux','9':'Copa América','13':'Copa Libertadores','11':'Copa Sudamericana','262':'Liga MX (Mexique)','253':'MLS (États-Unis)','45':"Coupe d'Angleterre",'48':'Coupe de la Ligue (Angleterre)','143':'Coupe du Roi','137':"Coupe d'Italie",'66':'Coupe de France','81':"Coupe d'Allemagne",'39x':''};
+ const matchsJourIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+ function matchsHistDecaler(n) { const d = new Date((matchsHistDate || matchsJourIso(new Date())) + 'T12:00:00'); d.setDate(d.getDate() + n); const max = matchsJourIso(new Date()); const v = matchsJourIso(d); matchsHistDate = v > max ? max : v; matchsHistCharger(); }
+ async function matchsHistDetail(m, boite) { // buteurs d'un match (VelKoora)
+   boite.hidden = !boite.hidden; if (boite.hidden || boite.dataset.ok) return; boite.textContent = 'Chargement des buts…';
+   try {
+     const j = await matchsFetch('events?m=' + encodeURIComponent(m.id)), buts = j.goals || [];
+     if (!buts.length) { boite.textContent = m.status === 'finished' && !(parseInt(m.homeGoals, 10) || parseInt(m.awayGoals, 10)) ? 'Aucun but dans ce match.' : 'Détail des buts non disponible pour ce match.'; return; }
+     boite.replaceChildren(); boite.dataset.ok = '1';
+     for (const g of buts) { const pourDom = g.type === 'csc' ? g.teamId !== m.homeId : g.teamId === m.homeId; const l = matchsEl('div', 'mh-but', ''); l.append(matchsEl('b', '', '⚽ ' + g.minute + ' '), g.player + (g.type === 'pen' ? ' (pen.)' : g.type === 'csc' ? ' (c.s.c.)' : '') + ' — ' + (pourDom ? m.home : m.away) + (g.assist ? ' · passe : ' + g.assist : '')); boite.appendChild(l); }
+   } catch (e) { boite.textContent = e.login ? 'Connexion requise.' : 'Détail indisponible (' + (e.message || 'erreur') + ').'; }
+ }
+ function matchsHistCarte(m) {
+   const c = matchsEl('div', 'mcard'); c.style.cursor = 'pointer'; const row = matchsEl('div', 'mrow');
+   const eq = (nom, logo) => { const t = matchsEl('div', 'mteam'); if (logo) { const i = document.createElement('img'); i.src = logo; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.style.visibility = 'hidden'; }; t.appendChild(i); } t.appendChild(matchsEl('span', '', nom)); return t; };
+   const mid = matchsEl('div', 'mmid'), fait = m.status === 'finished' || m.status === 'live';
+   mid.append(fait ? (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0') : matchsHeureLocale(m.time, 'today'));
+   const pen = m.penHome !== '' && m.penAway !== '' ? ' (tab ' + m.penHome + '-' + m.penAway + ')' : '';
+   mid.appendChild(matchsEl('small', m.status === 'live' ? 'mlive' : '', (m.status === 'finished' ? 'Terminé' + pen : m.status === 'live' ? 'En direct' : m.status === 'upcoming' ? 'À venir' : 'Reporté / annulé')));
+   row.append(eq(m.home, m.homeLogo), mid, eq(m.away, m.awayLogo)); c.appendChild(row);
+   const boite = matchsEl('div', 'mh-det', ''); boite.hidden = true; boite.style.cssText = 'text-align:left;font-size:12px;border-top:1px solid var(--border);padding-top:6px'; c.appendChild(boite);
+   if (fait) { c.title = 'Cliquer pour voir les buts'; c.addEventListener('click', () => matchsHistDetail(m, boite)); }
+   return c;
+ }
+ function matchsHistRendre() {
+   const g = $('matchsGrid'); if (!g) return; const max = matchsJourIso(new Date());
+   const bar = matchsEl('div', 'mh-bar', ''); bar.style.cssText = 'grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center';
+   const prev = matchsEl('button', '', '◀'), next = matchsEl('button', '', '▶'), d = document.createElement('input'), q = document.createElement('input');
+   prev.type = next.type = 'button'; d.type = 'date'; d.value = matchsHistDate; d.max = max; d.min = '2020-01-01'; q.type = 'search'; q.placeholder = 'Chercher une équipe ou un championnat'; q.value = matchsHistQ; q.style.cssText = 'flex:1;min-width:160px';
+   prev.addEventListener('click', () => matchsHistDecaler(-1)); next.addEventListener('click', () => matchsHistDecaler(1));
+   d.addEventListener('change', () => { if (d.value) { matchsHistDate = d.value > max ? max : d.value; matchsHistCharger(); } });
+   const liste = matchsEl('div', '', ''); liste.style.cssText = 'display:contents';
+   const dessiner = () => {
+     liste.replaceChildren(); const t = matchsNormaliserArabe(matchsHistQ.toLowerCase()), l = matchsHistListe.filter(m => !t || matchsNormaliserArabe((m.home + ' ' + m.away + ' ' + (matchsLigues[m.leagueId] || '') + ' ' + matchsFr(m.league)).toLowerCase()).includes(t));
+     const info = matchsEl('div', 'mempty', l.length ? '📅 ' + l.length + ' match(s) le ' + matchsHistDate.split('-').reverse().join('/') + ' · cliquez sur un match pour voir les buts' : 'Aucun match trouvé pour cette date.'); info.style.gridColumn = '1/-1'; liste.appendChild(info);
+     const groupes = new Map(); l.forEach(m => { const k = m.leagueId + '|' + m.league; if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(m); });
+     [...groupes.values()].sort((a, b) => (b[0].priority || 0) - (a[0].priority || 0) || (matchsLigues[b[0].leagueId] ? 1 : 0) - (matchsLigues[a[0].leagueId] ? 1 : 0)).forEach(gr => {
+       const h = matchsEl('div', 'mh-lg', '🏆 ' + (matchsLigues[gr[0].leagueId] || matchsFr(gr[0].league)) + (gr[0].round && /Regular|Group|Round|\d/.test(gr[0].round) ? '' : '')); h.style.cssText = 'grid-column:1/-1;font-weight:800;margin-top:6px'; liste.appendChild(h);
+       gr.sort((a, b) => String(a.time).localeCompare(String(b.time))).forEach(m => liste.appendChild(matchsHistCarte(m)));
+     });
+   };
+   q.addEventListener('input', () => { matchsHistQ = q.value; dessiner(); });
+   bar.append(prev, d, next, q); g.replaceChildren(bar, liste); dessiner();
+ }
+ async function matchsHistCharger() {
+   const seq = ++matchsLoadSeq, g = $('matchsGrid');
+   if (!aboLire()) { matchsBarreCompte(); matchsAfficherConnexion(); return; }
+   if (!matchsHistDate) { const h = new Date(); h.setDate(h.getDate() - 1); matchsHistDate = matchsJourIso(h); }
+   matchsHistListe = []; matchsHistRendre(); const info = g.querySelector('.mempty'); if (info) info.textContent = 'Chargement de l’historique…';
+   try {
+     const j = await matchsFetch('history?date=' + encodeURIComponent(matchsHistDate));
+     if (seq !== matchsLoadSeq || !matchsModeHist) return; matchsBarreCompte(); matchsHistListe = Array.isArray(j.matches) ? j.matches : []; matchsHistRendre();
+   } catch (e) {
+     if (seq !== matchsLoadSeq || !matchsModeHist) return;
+     if (e.login) { matchsBarreCompte(); matchsAfficherConnexion(aboLire() ? '' : (e.message || '')); return; }
+     const m = matchsEl('div', 'mempty', e.premium ? e.message : 'Impossible de charger l’historique (' + (e.message || 'erreur') + ').'); m.style.gridColumn = '1/-1'; g.appendChild(m);
+   }
+ }
  let matchsModeBasket = false;
  function matchsCarteBasket(g) {
    const c = matchsEl('div', 'mcard'); const row = matchsEl('div', 'mrow');
@@ -4630,6 +4691,7 @@ function renderResume() {
    }
  }
  async function matchsCharger() {
+   if (matchsModeHist) return; // l'historique ne se rafraîchit pas tout seul (la saisie ne doit pas être effacée)
    if (matchsModeBasket) return matchsBasketCharger();
    const seq = ++matchsLoadSeq, g = $('matchsGrid');
    if (!aboLire()) { matchsBarreCompte(); matchsAfficherConnexion(); return; }
@@ -4677,7 +4739,7 @@ function renderResume() {
    });
    wrap.hidden=autres.length===0;
  }
- function matchsMontrerListe() { matchsModeBasket = false; matchsVue('liste'); matchsCharger(); }
+ function matchsMontrerListe() { matchsModeBasket = false; matchsModeHist = false; matchsVue('liste'); matchsCharger(); }
  function matchsServeur(n) {
    if (!matchsInfo) return; $('matchsMsg').hidden = true;
    mpFrame.src = matchsInfo.playerUrl + (n ? '?serv=' + n : '');
@@ -4706,13 +4768,18 @@ function renderResume() {
  $('mpBack')?.addEventListener('click', () => { matchsQuitterPE(); matchsMontrerListe(); $('nowPlaying').textContent = '⚽ Matchs en direct'; });
  $('mpFS')?.addEventListener('click', () => { if (document.fullscreenElement === matchsPane) matchsQuitterPE(); else matchsPleinEcran(); });
  $('matchsPane')?.querySelectorAll('.mdays button').forEach(b => b.addEventListener('click', () => {
-   matchsModeBasket = false; matchsJour = b.dataset.day; $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.toggle('on', x === b)); matchsListeData = []; matchsCharger();
+   matchsModeBasket = false; matchsModeHist = false; matchsJour = b.dataset.day; $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.toggle('on', x === b)); matchsListeData = []; matchsCharger();
  }));
- $('matchsRefresh')?.addEventListener('click', matchsCharger);
+ $('matchsRefresh')?.addEventListener('click', () => { if (matchsModeHist) matchsHistCharger(); else matchsCharger(); });
  $('matchsSite')?.addEventListener('click', () => { if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour utiliser le site complet.'); return; } matchsVue('site'); matchsFrame.src = 'https://kooralive.la/'; });
+ $('matchsHist')?.addEventListener('click', () => {
+   if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour consulter l\u2019historique.'); return; }
+   matchsModeHist = true; matchsModeBasket = false; matchsVue('liste'); $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.remove('on'));
+   $('nowPlaying').textContent = '📅 Historique des matchs'; matchsHistCharger();
+ });
  $('matchsBasket')?.addEventListener('click', () => {
    if (!aboLire()) { matchsAfficherConnexion('Connectez-vous pour consulter le basketball.'); return; }
-   matchsModeBasket = true; matchsVue('liste'); $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.remove('on'));
+   matchsModeBasket = true; matchsModeHist = false; matchsVue('liste'); $('matchsPane').querySelectorAll('.mdays button').forEach(x => x.classList.remove('on'));
    $('nowPlaying').textContent = '🏀 Basketball en direct'; matchsBasketCharger();
  });
  $('matchsList')?.addEventListener('click', () => { matchsQuitterPE(); matchsMontrerListe(); });
