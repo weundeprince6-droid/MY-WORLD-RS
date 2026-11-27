@@ -1,5 +1,4 @@
-// Traduit les réponses du routeur (interface JSON des routeurs Alcatel/TCL) pour le tableau de bord,
-// et prépare un diagnostic sans aucune valeur personnelle.
+// Traduit les réponses du routeur (interface JSON des routeurs Alcatel/TCL) pour le tableau de bord.
 const RESEAUX = { 0: "Aucun service", 1: "2G", 2: "2G", 3: "3G", 4: "3G", 5: "3G", 6: "3G+", 7: "3G+", 8: "4G", 9: "4G+", 10: "3G", 11: "2G", 16: "5G" };
 
 const premier = (...v) => v.find((x) => x !== undefined && x !== null && x !== "");
@@ -40,15 +39,4 @@ function interpreter(r) {
   };
 }
 
-// Diagnostic : noms des champs et types uniquement ; quelques nombres d'état sont conservés.
-// Un nom de champ qui ressemble à une adresse ou à un numéro est masqué.
-const PERSONNEL = /([0-9a-f]{2}[:-]){5}[0-9a-f]{2}|\d+\.\d+\.\d+\.\d+|\d{6,}/i;
-function forme(valeur, cle = "", niveau = 0) {
-  if (niveau > 6) return "…";
-  if (Array.isArray(valeur)) return valeur.length ? [forme(valeur[0], cle, niveau + 1)] : [];
-  if (valeur && typeof valeur === "object") return Object.fromEntries(Object.entries(valeur).map(([k, v]) => [PERSONNEL.test(k) ? "(masqué)" : k, forme(v, k, niveau + 1)]));
-  if (typeof valeur === "number" && /^(SignalStrength|bat_cap|bat_level|chg_state|NetworkType|ConnectionStatus|TotalConnNum)$/i.test(cle)) return valeur;
-  return valeur === null ? "vide" : typeof valeur === "number" ? "nombre" : typeof valeur === "boolean" ? "oui/non" : "texte";
-}
-
-module.exports = { interpreter, forme };
+if (typeof module !== "undefined") module.exports = { interpreter };

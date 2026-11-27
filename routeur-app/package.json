@@ -1,15 +1,15 @@
 {
   "name": "mon-routeur",
   "productName": "Mon Routeur",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Mon Routeur : votre tableau de bord pour le routeur, pour Windows (7, 8, 8.1, 10, 11)",
   "main": "main.js",
   "author": "My World RS",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win nsis --x64 --publish never -c.publish.channel=x64 && electron-builder --win nsis --ia32 --publish never -c.publish.channel=ia32"
+    "start": "node preparer.js && electron .",
+    "build": "node preparer.js && electron-builder --win nsis --x64 --publish never -c.publish.channel=x64 && electron-builder --win nsis --ia32 --publish never -c.publish.channel=ia32"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"
@@ -21,7 +21,7 @@
   "build": {
     "appId": "app.myworldrs.monrouteur",
     "productName": "Mon Routeur",
-    "files": ["main.js", "preload.js", "connexion.js", "mise-a-jour.js", "donnees.js", "interpretation.js", "tableau.html", "tableau.js", "tableau-preload.js", "erreur.html", "icone.ico", "package.json"],
+    "files": ["main.js", "preload.js", "connexion.js", "mise-a-jour.js", "donnees.js", "diagnostic.js", "appels.js", "interface.js", "interface/**", "tableau-preload.js", "connexion.html", "connexion-page.js", "connexion-preload.js", "erreur.html", "icone.ico", "package.json"],
     "directories": { "output": "dist" },
     "win": { "target": "nsis", "icon": "icone.ico" },
     "nsis": {

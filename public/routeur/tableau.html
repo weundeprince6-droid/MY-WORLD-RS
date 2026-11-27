@@ -39,6 +39,7 @@
   .jauge{height:10px;border-radius:6px;background:#2c433a;margin-top:12px}
   .jauge div{height:10px;border-radius:6px;background:#3ddc97;width:0}
   .faible .gros{color:#ffd98a}.faible .jauge div{background:#ffc24d}
+  .boutons{display:flex;flex-wrap:wrap;gap:12px}
   ul{list-style:none;margin:0;padding:0}
   li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #263b33;overflow-wrap:anywhere}
 </style>
@@ -50,17 +51,18 @@
   <a class="actif" href="#accueil">Accueil</a>
   <a href="#appareils-liste">Appareils</a>
   <a href="#wifi">Wi-Fi</a>
-  <button type="button" data-action="origine">Réglages ↗</button>
-  <button type="button" data-action="diagnostic">Diagnostic</button>
+  <a href="#reglages">Réglages</a>
 </nav>
 <main id="accueil">
   <header>
     <div><h1>Bonjour</h1><div class="discret" id="sousTitre">Recherche du routeur…</div></div>
-    <button type="button" class="bouton" data-action="redemarrer">Redémarrer le routeur</button>
+    <button type="button" class="bouton" id="redemarrer">Redémarrer le routeur</button>
   </header>
   <div class="alerte" role="status" id="absent" hidden><span id="motif"></span>
     <span><button type="button" class="bouton" data-action="actualiser">Réessayer</button> <button type="button" class="bouton" data-action="origine">Page d'origine</button> <button type="button" class="bouton" data-action="diagnostic">Diagnostic</button></span></div>
   <div class="alerte" role="status" id="batterieFaible" hidden></div>
+  <div class="alerte" role="status" id="annonce" hidden></div>
+  <div class="alerte" id="navigateur" hidden>Cette page fonctionne dans l'application « Mon Routeur » pour Windows.</div>
   <section class="rangee">
     <div class="carte grande">
       <div class="ligne"><strong><span class="point" id="point"></span><span id="etat">En attente</span></strong><span class="discret" id="operateur"></span></div>
@@ -80,7 +82,18 @@
     <ul id="liste"></ul>
   </section>
   <section class="carte" id="wifi"><div class="ligne"><h2>Wi-Fi</h2><button type="button" class="bouton plein" data-action="origine">Gérer le Wi-Fi</button></div><ul id="reseaux"></ul></section>
+  <section class="carte" id="reglages"><h2>Réglages</h2>
+    <div class="boutons">
+      <button type="button" class="bouton" data-action="connexion">Connexion administrateur</button>
+      <button type="button" class="bouton" data-action="oublier">Oublier le mot de passe</button>
+      <button type="button" class="bouton" data-action="miseajour">Mise à jour de l'application</button>
+      <button type="button" class="bouton" data-action="diagnostic">Diagnostic</button>
+      <button type="button" class="bouton" data-action="origine">Autres réglages (page d'origine)</button>
+    </div>
+    <p class="discret" id="versions"></p>
+  </section>
 </main>
+<script src="interpretation.js"></script>
 <script src="tableau.js"></script>
 </body>
 </html>

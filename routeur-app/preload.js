@@ -61,10 +61,13 @@ function boutonAdministrateur() {
   return [...document.querySelectorAll('button, input[type="button"], a, [role="button"], div, span')]
     .filter((el) => visible(el) && ADMINISTRATEUR.test(libelle(el))).pop();
 }
-ipcRenderer.on("connexion:ouvrir", () => { if (!formulaire()) boutonAdministrateur()?.click(); });
-
 let presente = false;
 let ouvert = false;
+// Demande venant de l'application : ouvrir la fenêtre de connexion, ou reprendre celle déjà affichée.
+ipcRenderer.on("connexion:ouvrir", () => {
+  if (formulaire()) presente = false;
+  else boutonAdministrateur()?.click();
+});
 async function surveiller() {
   const f = formulaire();
   if (!f) {
