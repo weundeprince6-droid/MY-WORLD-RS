@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Mon Routeur : connexion</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:#0c1512;color:#eaf5ef;font-family:"Segoe UI",Inter,Arial,sans-serif}
+  form{width:100%;max-width:420px;padding:32px;border-radius:22px;background:#16251f;display:flex;flex-direction:column;gap:12px}
+  h1{margin:0;font-size:28px}
+  p{margin:0;color:#9db5aa;font-size:14px}
+  label{font-size:14px;font-weight:600}
+  input[type=text],input[type=password]{width:100%;min-height:46px;padding:0 14px;border-radius:10px;border:1px solid #4a6a5e;background:#0c1512;color:#eaf5ef;font:16px "Segoe UI",Arial,sans-serif}
+  .case{display:flex;align-items:center;gap:10px;font-weight:400}
+  button{min-height:48px;border:0;border-radius:10px;background:#3ddc97;color:#06231a;font:600 16px "Segoe UI",Arial,sans-serif;cursor:pointer}
+  button:disabled{opacity:.6;cursor:wait}
+  .lien{min-height:36px;background:none;color:#9ff0cb;font-weight:400;font-size:14px}
+  #message{color:#ffd98a;min-height:20px}
+</style>
+</head>
+<body>
+<form id="formulaire">
+  <svg width="52" height="52" viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="14" fill="#3DDC97"/><g fill="none" stroke="#06231A" stroke-width="4.5" stroke-linecap="round"><path d="M12 24a23 23 0 0 1 32 0"/><path d="M19 32a13 13 0 0 1 18 0"/></g><circle cx="28" cy="41" r="4" fill="#06231A"/></svg>
+  <div><h1>Mon Routeur</h1><p>Connectez-vous une fois, ce PC s'en souviendra.</p></div>
+  <label for="identifiant">Identifiant</label>
+  <input id="identifiant" type="text" autocomplete="username" maxlength="200" required value="admin">
+  <label for="passe">Mot de passe</label>
+  <input id="passe" type="password" autocomplete="current-password" maxlength="200" required>
+  <label class="case"><input id="memoriser" type="checkbox" checked> Se souvenir sur ce PC</label>
+  <button id="valider" type="submit">Se connecter</button>
+  <p id="message" role="status"></p>
+  <button class="lien" id="origine" type="button">Utiliser la page d'origine</button>
+</form>
+<script src="connexion-page.js"></script>
+</body>
+</html>

@@ -1,10 +1,13 @@
 // Lit les données du routeur à travers sa page d'origine, chargée dans une fenêtre cachée.
 // L'application réutilise les en-têtes que cette page envoie elle-même : aucune clé n'est écrite dans le code.
-const { interpreter, forme } = require("./interpretation");
+const { forme } = require("./diagnostic");
 
 const LIBRES = ["GetSystemStatus"];
 const RESERVEES = ["GetConnectionState", "GetNetworkInfo", "GetUsageRecord", "GetConnectedDeviceList", "GetWlanSettings"];
 const PERIME = 45000;
+const SECRET = /Login(?!State)|Password|Passwd/; // réponses jamais transmises à l'interface
+const sansJeton = (v) => Array.isArray(v) ? v.map(sansJeton)
+  : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => !/token/i.test(k)).map(([k, x]) => [k, sansJeton(x)])) : v;
 
 module.exports = function suivreRouteur(contenu, adresseLocale) {
   const resultats = new Map();  // méthode -> { valeur, quand }
@@ -34,6 +37,7 @@ module.exports = function suivreRouteur(contenu, adresseLocale) {
       catalogue.set(cle, {
         entetes: Object.keys(requete.headers),
         parametres: [...url.searchParams.keys()],
+        envoi: envoi?.params ? forme(envoi.params) : undefined,
         reponse: reponse ? forme(reponse.result ?? reponse) : "non JSON",
         erreur: reponse?.error?.message,
       });
@@ -59,19 +63,19 @@ module.exports = function suivreRouteur(contenu, adresseLocale) {
   });
 
   // Appel fait depuis la page du routeur elle-même (même origine).
-  function appeler(methode) {
-    const envoi = JSON.stringify({ jsonrpc: "2.0", method: methode, params: {}, id: "12" });
+  function appeler(methode, params = {}) {
+    const envoi = JSON.stringify({ jsonrpc: "2.0", method: methode, params, id: "12" });
     return contenu.executeJavaScript(
       `fetch("/jrd/webapi",{method:"POST",headers:${JSON.stringify(entetes)},body:${JSON.stringify(envoi)}}).then(r=>r.json()).catch(()=>null)`,
     ).catch(() => null);
   }
 
+  const connecte = () => Object.keys(entetes).some((k) => /token|authorization/i.test(k));
   let tour = 0;
   const minuterie = setInterval(() => {
     if (contenu.isDestroyed()) return clearInterval(minuterie);
     if (!apiPresente || !adresseLocale(contenu.getURL())) return;
-    const connecte = Object.keys(entetes).some((k) => /token|authorization/i.test(k));
-    for (const m of tour++ % 2 === 0 && connecte ? [...LIBRES, ...RESERVEES] : LIBRES) appeler(m);
+    for (const m of tour++ % 2 === 0 && connecte() ? [...LIBRES, ...RESERVEES] : LIBRES) appeler(m);
   }, 5000);
   contenu.once("destroyed", () => clearInterval(minuterie));
 
@@ -79,9 +83,9 @@ module.exports = function suivreRouteur(contenu, adresseLocale) {
     activer,
     appeler,
     lire() {
-      const recents = {};
-      for (const [m, r] of resultats) if (Date.now() - r.quand < PERIME) recents[m] = r.valeur;
-      return interpreter(recents);
+      const resultatsRecents = {};
+      for (const [m, r] of resultats) if (!SECRET.test(m) && Date.now() - r.quand < PERIME) resultatsRecents[m] = sansJeton(r.valeur);
+      return { recu: Object.keys(resultatsRecents).length > 0, connecte: connecte(), resultats: resultatsRecents };
     },
     diagnostic: () => JSON.stringify({ interfaceJson: apiPresente, requetes: Object.fromEntries(catalogue) }, null, 2),
   };

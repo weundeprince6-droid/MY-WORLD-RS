@@ -10,9 +10,11 @@ on:
     paths:
       - "routeur-app/**"
       - ".github/workflows/build-routeur.yml"
+  # Une modification de l'interface seule (public/routeur) est testée mais ne publie pas de nouvel installateur.
   pull_request:
     paths:
       - "routeur-app/**"
+      - "public/routeur/**"
       - ".github/workflows/build-routeur.yml"
 
 permissions:
@@ -33,9 +35,10 @@ jobs:
         working-directory: routeur-app
         run: |
           npm install
+          node preparer.js
           # Chaque construction porte un numéro plus grand : les applications installées voient la mise à jour.
           for arch in x64 ia32; do
-            npx electron-builder --win nsis --$arch --publish never -c.publish.channel=$arch -c.extraMetadata.version="3.0.${{ github.run_number }}"
+            npx electron-builder --win nsis --$arch --publish never -c.publish.channel=$arch -c.extraMetadata.version="3.1.${{ github.run_number }}"
           done
           # Version fictive plus récente, utilisée uniquement pour tester la mise à jour.
           npx electron-builder --win nsis --x64 --publish never -c.publish.channel=x64 -c.extraMetadata.version=9.9.9 -c.directories.output=dist-essai
@@ -183,7 +186,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          notes="Votre propre tableau de bord du routeur, avec connexion automatique au choix ; la page d'origine reste disponible. L'application propose ensuite elle-même ses mises à jour. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
+          notes="Votre propre tableau de bord du routeur, avec connexion automatique au choix. Les écrans se mettent à jour en ligne, sans réinstaller. L'application propose ensuite elle-même ses mises à jour. Windows 7, 8, 8.1, 10 et 11. Choisissez Mon-Routeur-Installation-x64.exe (64 bits, le plus courant) ou ia32 (32 bits), puis double-cliquez pour installer."
           if ! gh release view mon-routeur >/dev/null 2>&1; then
             gh release create mon-routeur --target "$GITHUB_SHA" --latest=false --title "Mon Routeur pour Windows" --notes "$notes"
           else
