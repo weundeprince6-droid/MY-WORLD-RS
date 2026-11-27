@@ -18,6 +18,7 @@ import { calculerRapport, dessinerRapport } from "./rapport.js";
 import { construireContexteGlobal, preparerRequeteAssistant, extraireReponseAssistant, messageErreurAssistant } from "./assistant.js";
 import { calculerMateriel, normaliserMateriel, calculerMaison, normaliserEntreeMaison, moisDe, CATEGORIES_PRO, CATEGORIES_REVENU_PRO, CATEGORIES_PROJET_PRO, CATEGORIES_MAISON, CATEGORIES_REVENU, CATEGORIES_CHANTIER } from "./maison.js";
 import { dessinerRapportAppli } from "./rapport-appli.js";
+import { creerAbonnements } from "./abonnements-ui.js";
 import { lireFichiersKeep } from "./notes.js";
 import { estLectureMemorisable, cleCache, analyserEcriture, reponseSimulee, superposerFile, ajouterALaFile, retirerDeLaFile, verdictRenvoi, ouvrirMemoire } from "./horsligne.js";
 
@@ -103,6 +104,7 @@ const sdkPret = (async () => {
     await authM.setPersistence(auth, authM.browserLocalPersistence);
     authM.onAuthStateChanged(auth, (user) => {
       utilisateurConnecte = user || null;
+      window.dispatchEvent(new Event("mwrs-compte"));
       if (!user) {
         uidSessionTraitee = null; jetonGoogle = null; jetonGoogleExpireA = 0;
         effacerJetonYouTube();
@@ -3032,6 +3034,12 @@ async function walletDeleteDoc(collection, id) {
   if (!uid) throw new Error("Connectez-vous à votre compte Google.");
   return google(urlFirestore(firebaseConfig.projectId, walletPath(uid, collection, id)), { method: "DELETE" });
 }
+async function walletModifier(collection, id, obj) {
+  const uid = fb?.auth.currentUser?.uid;
+  if (!uid) throw new Error("Connectez-vous à votre compte Google.");
+  const masque = Object.keys(obj).map(k => "updateMask.fieldPaths=" + k).join("&");
+  return google(urlFirestore(firebaseConfig.projectId, walletPath(uid, collection, id)) + "?" + masque, { method: "PATCH", body: JSON.stringify(walletFields(obj)) });
+}
 // Effet d'un mouvement sur le solde de son compte (à inverser lors de la suppression)
 function walletEffet(tx) {
   const montant = Number(tx.amount || 0);
@@ -4328,3 +4336,7 @@ $("gmail-composer-input")?.addEventListener("click",()=>{
 $("gmail-composer-input")?.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();if(gmailMessageActif){mailLu=gmailMessageActif;repondreAuMail();}}
 });
+
+// ---------- Abonnements internet : forfaits, clients, tickets et encaissements ----------
+const abonnements = creerAbonnements({ lire: walletReadCollection, creer: walletCreate, modifier: walletModifier, supprimer: walletDeleteDoc, nouvelId: walletId, echapper, compte: () => fb?.auth.currentUser?.uid || "" });
+document.querySelector('[data-tab="abonnements"]')?.addEventListener("click", () => abonnements.ouvrir());

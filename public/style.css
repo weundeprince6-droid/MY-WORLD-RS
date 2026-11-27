@@ -2703,3 +2703,16 @@ html[data-theme="gold"] #pane-agenda #agenda-anniversaire .agenda-anniversaire-c
 @keyframes spotF24Pulse{50%{opacity:.45}}
 @keyframes spotF24In{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:560px){.spot-france24{right:10px;bottom:76px;width:calc(100vw - 20px);padding:10px 12px}.spot-france24-copy span{font-size:11px}#spot-france24-open{padding:9px 10px;font-size:11px}}
+.ab-ligne{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;overflow-wrap:anywhere}
+.ab-ligne small{display:block;color:var(--muted)}
+.ab-ligne code{font-size:15px;letter-spacing:1px}
+.ab-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.ab-actions a{text-decoration:none}
+.ab-outils{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:8px}
+.ab-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px;background:var(--border)}
+.ab-actif{background:#d9f2e4;color:#0b5c3e}.ab-bientot{background:#fdefc8;color:#7a4b00}.ab-expire{background:#fbdada;color:#8a1f14}
+@media(max-width:640px){.ab-ligne{grid-template-columns:minmax(0,1fr) auto}.ab-actions{grid-column:1/-1;justify-content:flex-start}}
+[data-ab-pane][hidden],#ab-nouveau-client[hidden]{display:none!important}
+.ab-occupe [type=submit],.ab-occupe [data-ab-action]{opacity:.5;pointer-events:none;cursor:progress}
+#pane-abonnements .maison-filtre input,#pane-abonnements .maison-filtre select{padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;min-width:0;max-width:100%}
+#pane-abonnements .maison-filtre{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

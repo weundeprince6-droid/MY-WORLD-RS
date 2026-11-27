@@ -213,6 +213,7 @@
             <button class="nav-item" role="tab" aria-selected="false" data-tab="finances"><span class="nav-icon">💰</span><span>Porte-Monnaie &amp; Budget</span><span class="nav-arrow">›</span></button>
             <button class="nav-item" role="tab" aria-selected="false" data-tab="webs-classroom"><span class="nav-icon">🎓</span><span>WEBSERVICES ACADEMY</span><span class="nav-arrow">›</span></button>
             <button class="nav-item" role="tab" aria-selected="false" data-tab="routeur"><span class="nav-icon">📶</span><span>Mon Routeur</span><span class="nav-arrow">›</span></button>
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="abonnements"><span class="nav-icon">🌐</span><span>Abonnements internet</span><span class="nav-arrow">›</span></button>
             <button class="nav-item" role="tab" aria-selected="false" data-tab="profile"><span class="nav-icon">♙</span><span>Profil</span><span class="nav-arrow">›</span></button>
             <button class="nav-item" role="tab" aria-selected="false" data-tab="assistant"><span class="nav-icon">✦</span><span>Assistant IA</span><span class="nav-arrow">›</span></button>
             <a class="nav-item" id="navAbonnes" href="lecteur-pro-admin.html" hidden style="text-decoration:none"><span class="nav-icon">🎟</span><span>Abonnés Lecteur Pro</span><span class="nav-arrow">›</span></a>
@@ -726,6 +727,78 @@
             <section class="carte" style="margin-bottom:16px"><div class="card-heading"><div><p class="eyebrow">ADMINISTRATION</p><h2>Page du routeur</h2><p class="meta">Adresse : 192.168.1.1. Sur PC, installez d'abord l'application ci-dessous pour afficher la page sans navigateur.</p></div><div style="display:flex;flex-wrap:wrap;gap:10px"><a style="text-decoration:none;white-space:nowrap" class="btn btn-primary" href="monrouteur://ouvrir">Ouvrir dans l'application</a><a style="text-decoration:none;white-space:nowrap" class="btn btn-light" href="http://192.168.1.1/index.html#" target="_blank" rel="noopener noreferrer">Dans le navigateur ↗</a></div></div></section>
             <section class="carte" style="margin-bottom:16px"><div class="card-heading"><div><p class="eyebrow">PC WINDOWS</p><h2>Application « Mon Routeur »</h2><p class="meta">Installez-la : une icône apparaît sur le bureau et ouvre votre propre tableau de bord du routeur, sans navigateur. Ses écrans se mettent ensuite à jour en ligne, sans réinstaller. Si Windows affiche un avertissement : « Informations complémentaires », puis « Exécuter quand même ».</p></div></div><div style="display:flex;flex-wrap:wrap;gap:10px"><a style="text-decoration:none;white-space:nowrap" class="btn btn-primary" href="https://github.com/weundeprince6-droid/MY-WORLD-RS/releases/download/mon-routeur/Mon-Routeur-Installation-x64.exe" rel="noopener noreferrer">↓ Installer (64 bits)</a><a style="text-decoration:none;white-space:nowrap" class="btn btn-light" href="https://github.com/weundeprince6-droid/MY-WORLD-RS/releases/download/mon-routeur/Mon-Routeur-Installation-ia32.exe" rel="noopener noreferrer">↓ Installer (32 bits)</a></div></section>
           </section>
+          <section class="tab-pane" id="pane-abonnements" role="tabpanel" data-root-pane="abonnements" hidden>
+            <div class="section-heading"><div><p class="eyebrow">MON RÉSEAU</p><h2>Abonnements internet</h2><p>Vos forfaits, vos clients, les dates d'expiration, les tickets et l'argent encaissé.</p></div><button type="button" class="btn btn-secondary" id="ab-actualiser">Actualiser</button></div>
+            <p class="meta">Avant de vendre un accès internet, vérifiez l'autorisation exigée par le régulateur de votre pays.</p>
+            <p class="meta" id="ab-status" role="status"></p>
+            <div class="espace-switch" role="group" aria-label="Choisir une vue">
+              <button type="button" class="espace-switch-btn actif" data-ab-view="suivi" aria-pressed="true">Suivi</button>
+              <button type="button" class="espace-switch-btn" data-ab-view="clients" aria-pressed="false">Clients</button>
+              <button type="button" class="espace-switch-btn" data-ab-view="forfaits" aria-pressed="false">Forfaits</button>
+              <button type="button" class="espace-switch-btn" data-ab-view="tickets" aria-pressed="false">Tickets</button>
+              <button type="button" class="espace-switch-btn" data-ab-view="encaissements" aria-pressed="false">Encaissements</button>
+            </div>
+            <div data-ab-pane="suivi">
+              <div class="maison-resume" id="ab-resume"></div>
+              <section class="carte wallet-card maison-card"><h3>À relancer</h3><div id="ab-suivi"></div></section>
+              <section class="carte wallet-card maison-card"><h3>Impayés</h3><div id="ab-impayes"></div></section>
+            </div>
+            <div data-ab-pane="clients" hidden>
+              <section class="carte wallet-card maison-card"><h3>Nouvel abonnement</h3>
+                  <form id="ab-form-abonnement" class="wallet-form" autocomplete="off">
+                    <label>Client<select name="clientId" id="ab-client"></select></label>
+                    <div id="ab-nouveau-client" class="wallet-form">
+                      <label>Nom du client<input name="name" type="text" maxlength="80"></label>
+                      <label>Téléphone<input name="phone" type="tel" maxlength="30" placeholder="+243…"></label>
+                      <label>Quartier<input name="area" type="text" maxlength="60" placeholder="Facultatif"></label>
+                    </div>
+                    <label>Forfait<select name="planId" id="ab-forfait"></select></label>
+                    <label>Début<input name="start" type="datetime-local"></label>
+                    <p class="meta">Début vide : maintenant.</p>
+                    <label>Montant encaissé<input name="paid" type="text" inputmode="decimal" placeholder="Vide = prix complet, 0 = à payer"></label>
+                    <label>Mode de paiement<select name="method"></select></label>
+                    <label>Référence<input name="reference" type="text" maxlength="60" placeholder="Facultatif"></label>
+                    <button class="btn btn-primary" type="submit">Enregistrer l'abonnement</button>
+                  </form></section>
+              <section class="carte wallet-card maison-card"><h3>Clients</h3><label class="maison-filtre">Rechercher<input id="ab-recherche" type="search" placeholder="Nom, téléphone, quartier"></label><div id="ab-clients"></div></section>
+            </div>
+            <div data-ab-pane="forfaits" hidden>
+              <section class="carte wallet-card maison-card"><h3>Forfait</h3>
+                  <form id="ab-form-forfait" class="wallet-form" autocomplete="off">
+                    <label>Nom<input name="name" type="text" maxlength="60" placeholder="Ex. Journée" required></label>
+                    <label>Prix<input name="price" type="text" inputmode="decimal" required></label>
+                    <label>Devise<select name="currency"><option value="FC" selected>Franc congolais (FC)</option><option value="USD">Dollar américain (USD)</option></select></label>
+                    <label>Durée<input name="duration" type="number" min="1" step="1" required></label>
+                    <label>Unité<select name="unit"><option value="heures">Heures</option><option value="jours" selected>Jours</option></select></label>
+                    <label>Données en Go<input name="dataGo" type="text" inputmode="decimal" placeholder="Vide = illimité"></label>
+                    <label>Débit<input name="speed" type="text" maxlength="30" placeholder="Facultatif, ex. 2 Mbit/s"></label>
+                    <button class="btn btn-primary" type="submit">Enregistrer le forfait</button>
+                    <button class="btn btn-secondary" type="reset">Vider</button>
+                  </form></section>
+              <section class="carte wallet-card maison-card"><h3>Mes forfaits</h3><div id="ab-forfaits"></div></section>
+            </div>
+            <div data-ab-pane="tickets" hidden>
+              <p class="meta">Ces tickets servent pour l'instant à suivre vos ventes : ils n'ouvrent pas encore l'accès à internet. Ce sera possible après la liaison avec un routeur de gestion.</p>
+              <section class="carte wallet-card maison-card"><h3>Créer des tickets</h3>
+                  <form id="ab-form-tickets" class="wallet-form" autocomplete="off">
+                    <label>Forfait<select name="planId" id="ab-ticket-forfait"></select></label>
+                    <label>Nombre (50 au plus)<input name="count" type="number" min="1" max="50" step="1" value="10"></label>
+                    <button class="btn btn-primary" type="submit">Créer les tickets</button>
+                  </form></section>
+              <section class="carte wallet-card maison-card"><h3>Mes tickets</h3><div class="ab-outils"><label class="maison-filtre">Afficher<select id="ab-ticket-filtre"><option value="disponible">Disponibles</option><option value="vendu">Vendus</option><option value="tous">Tous</option></select></label><label class="maison-filtre">Paiement des ventes<select id="ab-ticket-mode"></select></label><button type="button" class="btn btn-secondary" id="ab-exporter">Exporter (tableur)</button></div><div id="ab-tickets"></div></section>
+            </div>
+            <div data-ab-pane="encaissements" hidden>
+              <section class="carte wallet-card maison-card"><h3>Encaisser un reste dû</h3>
+                  <form id="ab-form-paiement" class="wallet-form" autocomplete="off">
+                    <label>Abonnement<select name="subscriptionId" id="ab-du"></select></label>
+                    <label>Montant<input name="amount" type="text" inputmode="decimal"></label>
+                    <label>Mode de paiement<select name="method"></select></label>
+                    <label>Référence<input name="reference" type="text" maxlength="60" placeholder="Facultatif"></label>
+                    <button class="btn btn-primary" type="submit">Encaisser</button>
+                  </form></section>
+              <section class="carte wallet-card maison-card"><h3>Historique</h3><div id="ab-paiements"></div></section>
+            </div>
+          </section>
           <section class="tab-pane" id="pane-profile" role="tabpanel" data-root-pane="profile" hidden>
             <div class="section-heading"><div><p class="eyebrow">VOS INFORMATIONS</p><h2>Mon profil</h2><p>Complétez vos informations une seule fois. Elles seront synchronisées dans Firebase avec votre compte Google.</p></div><span class="section-icon blue">♙</span></div>
             <section class="carte profile-card"><div class="card-heading"><div><p class="eyebrow">DOCUMENTATION</p><h2>Rapport de l'application</h2><p class="meta">Vos données (messages, agenda, tâches, bases, ristournes, porte-monnaie, notes, réseaux), puis le fonctionnement de l'application.</p></div><button id="rapport-appli-pdf" class="btn btn-primary" type="button">↓ Télécharger le rapport de l'application</button></div><p id="rapport-appli-status" class="meta" role="status"></p></section>
@@ -801,7 +874,7 @@
         document.querySelectorAll("[data-tab]").forEach(function (b) { var actif=b.dataset.tab===parent; b.classList.toggle("active",actif); b.setAttribute("aria-selected",actif?"true":"false"); });
         if (nom === "messages" || nom === "social") choisirSousVue("communication", nom);
         if (nom === "agenda" || nom === "notes") choisirSousVue("organisation", nom);
-        var titres={dashboard:"Tableau de bord",communication:"Communication",organisation:"Organisation",bases:"Mes bases",drive:"Google Drive","maison-pro":"Ma maison & Projet pro",finances:"Porte-Monnaie & Budget",profile:"Mon profil",assistant:"Assistant IA",routeur:"Mon Routeur","webs-classroom":"WEBSERVICES ACADEMY"}; document.title=(titres[parent]||"My World RS")+" — My World RS"; if(parent==="webs-classroom"){ouvrirAcademyPleinEcran();}
+        var titres={dashboard:"Tableau de bord",communication:"Communication",organisation:"Organisation",bases:"Mes bases",drive:"Google Drive","maison-pro":"Ma maison & Projet pro",finances:"Porte-Monnaie & Budget",profile:"Mon profil",assistant:"Assistant IA",routeur:"Mon Routeur",abonnements:"Abonnements internet","webs-classroom":"WEBSERVICES ACADEMY"}; document.title=(titres[parent]||"My World RS")+" — My World RS"; if(parent==="webs-classroom"){ouvrirAcademyPleinEcran();}
       }
       function choisirSousVue(groupe, nom) {
         document.querySelectorAll("#pane-"+groupe+" [data-subview-pane]").forEach(function(p){p.hidden=p.dataset.subviewPane!==nom;});
