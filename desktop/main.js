@@ -2,7 +2,7 @@
 //  • Accès DIRECT aux dossiers de l'ordinateur : ils sont mémorisés d'une ouverture à l'autre, sans confirmation.
 //  • Les directs YouTube (sport, franceinfo, RDC…) sont retrouvés ici, sans connexion Google.
 //  • Téléchargement de vidéos YouTube en MP4 ou MP3 (usage personnel), avec yt-dlp et ffmpeg installés au premier usage.
-const { app, BrowserWindow, session, shell, Menu, ipcMain, dialog, protocol } = require('electron');
+const { app, BrowserWindow, session, shell, Menu, ipcMain, dialog, protocol, webFrameMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
@@ -351,6 +351,36 @@ function configurerPermissions() {
   });
 }
 
+
+// Certaines chaînes (Kooralive et autres lecteurs intégrés) démarrent sans le son et affichent un bouton
+// « تفعيل الصوت / Activer le son ». On le déclenche à la place de l'utilisateur dans les cadres du lecteur.
+const SCRIPT_SON = `(() => {
+  if (window.__lpSon) return; window.__lpSon = true;
+  const TXT = /(تفعيل\\s*الصوت|تشغيل\\s*الصوت|إلغاء\\s*كتم|الغاء\\s*كتم|activer\\s*le\\s*son|activez\\s*le\\s*son|r[ée]activer\\s*le\\s*son|unmute|enable\\s*sound|turn\\s*on\\s*sound|tap\\s*to\\s*unmute|click\\s*to\\s*unmute|click\\s*for\\s*sound)/i;
+  const visible = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 4 && r.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+  const dejaClique = new WeakSet();
+  const passe = () => {
+    document.querySelectorAll('video').forEach((v) => { try { if (v.muted || v.volume === 0) { v.muted = false; if (v.volume === 0) v.volume = 1; } if (v.paused && v.readyState > 1) v.play().catch(() => {}); } catch (e) {} });
+    const cand = document.querySelectorAll('button,[role=button],a,div,span');
+    for (const e of cand) {
+      if (dejaClique.has(e) || e.children.length > 4) continue;
+      const t = (e.innerText || e.getAttribute('aria-label') || e.title || '').trim();
+      if (!t || t.length > 40 || !TXT.test(t) || !visible(e)) continue;
+      dejaClique.add(e); try { e.click(); } catch (x) {}
+    }
+  };
+  passe();
+  const iv = setInterval(passe, 700);
+  setTimeout(() => clearInterval(iv), 45000);
+  new MutationObserver(() => passe()).observe(document.documentElement, { childList: true, subtree: true });
+})();`;
+function activerSonAuto(contenus) {
+  contenus.on('did-frame-finish-load', (ev, principal, processId, routingId) => {
+    if (principal) return;
+    try { const f = webFrameMain.fromId(processId, routingId); if (f) f.executeJavaScript(SCRIPT_SON).catch(() => {}); } catch (e) {}
+  });
+}
+
 function creerFenetre() {
   fenetre = new BrowserWindow({
     width: 1280, height: 800, minWidth: 720, minHeight: 480,
@@ -360,6 +390,7 @@ function creerFenetre() {
   });
   Menu.setApplicationMenu(null);
   fenetre.webContents.setUserAgent(UA);
+  activerSonAuto(fenetre.webContents);
 
   // Liens externes (Spotify, sites de chaînes…) : dans le navigateur habituel, pas dans la fenêtre du lecteur
   fenetre.webContents.setWindowOpenHandler(({ url, referrer }) => {
