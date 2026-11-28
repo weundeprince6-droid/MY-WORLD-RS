@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { statutLP, calculerLP } from "../public/abonnements-tv.js";
 import { normaliserForfait, normaliserClient, finAbonnement, debutRenouvellement, statutAbonnement, resteDu, calculerAbonnements, genererCodes, csvTickets, lienWhatsApp, abMontant } from "../public/abonnements.js";
 
 assert.equal(abMontant("1 500,5"), 1500.5); assert.ok(Number.isNaN(abMontant(""))); assert.ok(Number.isNaN(abMontant("-1")));
@@ -45,4 +46,13 @@ let n = 0; assert.deepEqual(genererCodes(1, ["AAAAAAAA"], (o) => o.fill(n++)), [
 const csv = csvTickets([{ code: "ABC", planName: '=1+1 "x"', price: 5, currency: "USD", duration: 1, unit: "jours", status: "disponible" }]);
 assert.ok(csv.startsWith("\uFEFF")); assert.ok(csv.includes('"\'=1+1 ""x""";"5";"USD";"1 jour"'));
 assert.equal(lienWhatsApp("0990000000", "x"), ""); assert.ok(lienWhatsApp("+243 990-000-000", "a b").startsWith("https://wa.me/243990000000?text=a%20b"));
+// Abonnés TV (Lecteur Pro)
+const lp = (status, expiresAt, payments = []) => ({ status, expiresAt, payments });
+assert.deepEqual([lp("suspended", null), lp("active", null), lp("active", "2026-11-27T11:00:00Z"), lp("active", "2026-11-29T12:00:00Z"), lp("active", "2026-12-20T00:00:00Z")].map((x) => statutLP(x, t)), ["suspendu", "actif", "expire", "bientot", "actif"]);
+const s = calculerLP({
+  abonnes: [lp("active", null, [{ amount: 60000, currency: "CDF", at: Date.parse("2026-11-03T10:00:00Z") }, { amount: 3000, currency: "CDF", at: Date.parse("2026-09-03T10:00:00Z") }]), lp("active", "2026-11-28T00:00:00Z"), lp("suspended", null)],
+  commandes: [{ status: "pending" }, { status: "approved" }],
+  licences: [{ status: "active", amount: 3000, currency: "CDF", createdAt: "2026-11-10T10:00:00Z" }, { status: "revoked", amount: 3000, currency: "CDF", createdAt: "2026-11-10T10:00:00Z" }],
+}, t);
+assert.deepEqual(s, { actifs: 2, bientot: 1, expires: 0, suspendus: 1, aValider: 1, encaisseMois: { FC: 63000 } });
 console.log("abonnements : OK");

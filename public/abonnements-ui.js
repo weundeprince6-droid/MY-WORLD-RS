@@ -22,7 +22,7 @@ export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, e
   function oublier() {
     Object.keys(COL).forEach((k) => { d[k] = []; });
     charge = false; forfaitModifie = ""; proprietaire = "";
-    document.querySelectorAll("#pane-abonnements form").forEach((f) => f.reset());
+    document.querySelectorAll("#abo-internet form").forEach((f) => f.reset());
     if (el("ab-client")) el("ab-client").value = "";
     dire("");
     rendre();
@@ -253,7 +253,7 @@ export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, e
   el("ab-client")?.addEventListener("change", () => { el("ab-nouveau-client").hidden = Boolean(el("ab-client").value); });
   el("ab-recherche")?.addEventListener("input", rendre);
   el("ab-ticket-filtre")?.addEventListener("change", rendre);
-  el("ab-actualiser")?.addEventListener("click", charger);
+  el("ab-actualiser")?.addEventListener("click", () => { if (!el("abo-internet").hidden) charger(); });
   el("ab-exporter")?.addEventListener("click", () => {
     const disponibles = d.tickets.filter((t) => t.status === "disponible");
     if (!disponibles.length) return dire("Aucun ticket disponible à exporter.");

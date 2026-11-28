@@ -2716,3 +2716,6 @@ html[data-theme="gold"] #pane-agenda #agenda-anniversaire .agenda-anniversaire-c
 .ab-occupe [type=submit],.ab-occupe [data-ab-action]{opacity:.5;pointer-events:none;cursor:progress}
 #pane-abonnements .maison-filtre input,#pane-abonnements .maison-filtre select{padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;min-width:0;max-width:100%}
 #pane-abonnements .maison-filtre{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#abo-tv[hidden],#abo-internet[hidden],#abo-choix[hidden],#lp-identite[hidden],.lp-secret[hidden]{display:none!important}
+.lp-secret{margin:14px 0;padding:14px;border:2px solid var(--primary);border-radius:14px;background:var(--primary-soft)}
+.lp-secret pre{margin:10px 0;font:800 16px ui-monospace,monospace;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}

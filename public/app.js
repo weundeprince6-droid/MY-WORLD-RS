@@ -19,6 +19,7 @@ import { construireContexteGlobal, preparerRequeteAssistant, extraireReponseAssi
 import { calculerMateriel, normaliserMateriel, calculerMaison, normaliserEntreeMaison, moisDe, CATEGORIES_PRO, CATEGORIES_REVENU_PRO, CATEGORIES_PROJET_PRO, CATEGORIES_MAISON, CATEGORIES_REVENU, CATEGORIES_CHANTIER } from "./maison.js";
 import { dessinerRapportAppli } from "./rapport-appli.js";
 import { creerAbonnements } from "./abonnements-ui.js";
+import { creerAbonnementsTV } from "./abonnements-tv.js";
 import { lireFichiersKeep } from "./notes.js";
 import { estLectureMemorisable, cleCache, analyserEcriture, reponseSimulee, superposerFile, ajouterALaFile, retirerDeLaFile, verdictRenvoi, ouvrirMemoire } from "./horsligne.js";
 
@@ -553,7 +554,6 @@ async function restaurerSessionGoogle(user) {
   }
   try {
     await demanderPin(user);
-    majLienAbonnes(user);
     if (UID_SESSION_CHARGEE.has(user.uid)) {
       afficherSession(true, user.displayName || user.email);
       return;
@@ -586,12 +586,8 @@ async function restaurerSessionGoogle(user) {
   }
 }
 
-// Lien vers la gestion des abonnés Lecteur Pro : visible uniquement pour l'administrateur
+// Abonnés Lecteur Pro (onglet « Abonnements ») : réservés à l'administrateur, et vérifiés aussi par le serveur
 const EMAIL_ADMIN_LECTEUR = "weundeprince6@gmail.com";
-function majLienAbonnes(user) {
-  const a = document.getElementById("navAbonnes");
-  if (a) a.hidden = !(user && String(user.email || "").toLowerCase() === EMAIL_ADMIN_LECTEUR);
-}
 const libelleConnexion = () => fb?.auth.currentUser && emailAutorise(fb.auth.currentUser) && reglages.googleClientId ? "Reprendre ma session Google" : "Se connecter avec Google";
 
 // Votre identité reste connue du navigateur ; seul l'accès Gmail/Agenda (1 h) doit être renouvelé.
@@ -4339,4 +4335,9 @@ $("gmail-composer-input")?.addEventListener("keydown",e=>{
 
 // ---------- Abonnements internet : forfaits, clients, tickets et encaissements ----------
 const abonnements = creerAbonnements({ lire: walletReadCollection, creer: walletCreate, modifier: walletModifier, supprimer: walletDeleteDoc, nouvelId: walletId, echapper, compte: () => fb?.auth.currentUser?.uid || "" });
-document.querySelector('[data-tab="abonnements"]')?.addEventListener("click", () => abonnements.ouvrir());
+const abonnementsTV = creerAbonnementsTV({
+  jeton: async () => { const u = fb?.auth.currentUser; if (!u) throw new Error("connectez-vous à My World RS."); return u.getIdToken(); },
+  estAdmin: () => String(fb?.auth.currentUser?.email || "").toLowerCase() === EMAIL_ADMIN_LECTEUR,
+  compte: () => fb?.auth.currentUser?.uid || "", echapper,
+});
+document.querySelector('[data-tab="abonnements"]')?.addEventListener("click", () => { abonnements.ouvrir(); abonnementsTV.ouvrir(); });

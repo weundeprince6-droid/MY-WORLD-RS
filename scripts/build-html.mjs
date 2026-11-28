@@ -19,6 +19,7 @@ const assistantMod = sansExport(lire("assistant.js")).replace(importsLocaux, "")
 const maisonMod = sansExport(lire("maison.js")).replace(importsLocaux, "");
 const abonnementsMod = sansExport(lire("abonnements.js")).replace(importsLocaux, "");
 const abonnementsUi = sansExport(lire("abonnements-ui.js")).replace(importsLocaux, "");
+const abonnementsTv = sansExport(lire("abonnements-tv.js")).replace(importsLocaux, "");
 const horsligneMod = sansExport(lire("horsligne.js")).replace(importsLocaux, "");
 const notesKeep = sansExport(lire("notes.js")).replace(importsLocaux, "");
 const rapportAppli = sansExport(lire("rapport-appli.js")).replace(importsLocaux, "");
@@ -49,6 +50,7 @@ const script = [
   "// ===== horsligne.js =====", horsligneMod,
   "// ===== abonnements.js =====", abonnementsMod,
   "// ===== abonnements-ui.js =====", abonnementsUi,
+  "// ===== abonnements-tv.js =====", abonnementsTv,
   "// ===== notes.js =====", notesKeep,
   "// ===== rapport-appli.js =====", rapportAppli,
   "// ===== app.js =====", app,
