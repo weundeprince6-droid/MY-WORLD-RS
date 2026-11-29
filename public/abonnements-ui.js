@@ -1,27 +1,61 @@
 // « Abonnements internet » : affichage et enregistrement (données privées du compte, comme le porte-monnaie)
 import { AB_MODES, abMontant, abJour, normaliserForfait, normaliserClient, dureeTexte, finAbonnement, debutRenouvellement, statutAbonnement, resteDu, calculerAbonnements, genererCodes, csvTickets, lienWhatsApp } from "./abonnements.js";
 
+/** Profil d'un client : coordonnées, état, historique des abonnements et des encaissements, totaux par devise. */
+export function profilClientInternet(clientId, { clients = [], abonnements = [], paiements = [] } = {}, maintenant = new Date()) {
+  const client = clients.find((c) => c.id === clientId);
+  if (!client) return null;
+  const dev = (x) => (x === "USD" ? "USD" : "FC");
+  const arrondi = (n) => Math.round(n * 100) / 100;
+  const liste = abonnements.filter((a) => a.clientId === clientId).sort((a, b) => String(b.end).localeCompare(String(a.end)));
+  const lignes = liste.map((a) => ({ abonnement: a, statut: statutAbonnement(a, maintenant), reste: resteDu(a, paiements) }));
+  const ids = new Set(liste.map((a) => a.id));
+  const encaissements = paiements.filter((p) => ids.has(p.subscriptionId)).sort((a, b) => String((b.date || "") + (b.createdAt || "")).localeCompare(String((a.date || "") + (a.createdAt || ""))));
+  const paye = { FC: 0, USD: 0 }, du = { FC: 0, USD: 0 };
+  for (const p of encaissements) paye[dev(p.currency)] = arrondi(paye[dev(p.currency)] + Number(p.amount || 0));
+  for (const l of lignes) if (l.reste > 0) du[dev(l.abonnement.currency)] = arrondi(du[dev(l.abonnement.currency)] + l.reste);
+  const statuts = lignes.map((l) => l.statut), aVenir = statuts.includes("avenir");
+  let statut = "aucun";
+  if (statuts.some((x) => x === "actif" || x === "bientot")) statut = statuts.includes("actif") || aVenir ? "actif" : "bientot";
+  else if (aVenir) statut = "avenir";
+  else if (statuts.length) statut = "expire";
+  const depuis = [client.createdAt, ...liste.map((a) => a.start)].filter(Boolean).sort()[0] || "";
+  return { client, statut, lignes, encaissements, paye, du, nombre: lignes.length, depuis, dernier: liste[0] || null };
+}
+
+const CSS_PROFIL = `#ab-profil{width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid rgba(128,128,128,.4);border-radius:14px;padding:18px}
+#ab-profil::backdrop{background:rgba(0,0,0,.55)}
+.abp-tete{display:flex;gap:12px;align-items:flex-start}.abp-tete>div:first-child{flex:1;min-width:0}.abp-tete h3{margin:0 0 4px}
+.abp-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:14px 0}
+.abp-kpi article{border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:10px}.abp-kpi span{display:block;font-size:12px;opacity:.75}.abp-kpi strong{display:block;margin-top:4px;font-size:15px}
+.abp-actions{display:flex;flex-wrap:wrap;gap:8px}
+.abp-form{display:grid;gap:8px;margin:12px 0}.abp-form[hidden]{display:none}.abp-form input{padding:8px;border-radius:8px;border:1px solid rgba(128,128,128,.5)}
+#ab-profil h4{margin:16px 0 6px}
+.ab-nom{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer;text-align:left}`;
+
 export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, echapper, compte }) {
   const el = (id) => document.getElementById(id);
   const COL = { forfaits: "netForfaits", clients: "netClients", abonnements: "netAbonnements", paiements: "netEncaissements", tickets: "netTickets" };
   const LIBELLES = { actif: "Actif", bientot: "Expire bientôt", expire: "Expiré", avenir: "À venir", aucun: "Sans abonnement" };
   const d = { forfaits: [], clients: [], abonnements: [], paiements: [], tickets: [] };
-  let charge = false, occupe = false, forfaitModifie = "", proprietaire = "";
+  let charge = false, occupe = false, forfaitModifie = "", proprietaire = "", profilOuvert = "";
 
   const argent = (n, devise) => `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(n)} ${devise === "USD" ? "$" : "FC"}`;
   const deux = (v) => `${argent(v.FC, "FC")} · ${argent(v.USD, "USD")}`;
   const quand = (iso) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
   const pourChamp = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const dire = (message) => { const s = el("ab-status"); if (s) s.textContent = message; };
+  const dire = (message) => { const s = el("ab-status"); if (s) s.textContent = message; const p = el("abp-status"); if (p) p.textContent = message; };
   const vide = (texte) => `<p class="meta">${texte}</p>`;
   const bouton = (action, id, texte) => `<button type="button" class="btn btn-quiet" data-ab-action="${action}" data-id="${echapper(id)}">${texte}</button>`;
   const ligne = (titre, detail, droite, actions = "") => `<div class="ab-ligne"><div><strong>${titre}</strong><small>${detail}</small></div><div>${droite}</div><div class="ab-actions">${actions}</div></div>`;
+  const nomClient = (id, texte) => `<button type="button" class="ab-nom" data-ab-action="profil" data-id="${echapper(id)}">${echapper(texte)}</button>`;
   const badge = (s) => `<span class="ab-badge ab-${s}">${LIBELLES[s]}</span>`;
 
   // Un autre compte (ou une déconnexion) : rien de l'ancien ne reste en mémoire ni à l'écran.
   function oublier() {
     Object.keys(COL).forEach((k) => { d[k] = []; });
-    charge = false; forfaitModifie = ""; proprietaire = "";
+    charge = false; forfaitModifie = ""; proprietaire = ""; profilOuvert = "";
+    if (el("ab-profil")?.open) el("ab-profil").close();
     document.querySelectorAll("#abo-internet form").forEach((f) => f.reset());
     if (el("ab-client")) el("ab-client").value = "";
     dire("");
@@ -91,9 +125,9 @@ export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, e
     };
     const aSuivre = [...r.bientot.map((x) => ({ ...x, s: "bientot" })), ...r.expires.map((x) => ({ ...x, s: "expire" }))];
     el("ab-suivi").innerHTML = aSuivre.length ? aSuivre.slice(0, 60).map(({ client: c, abonnement: a, s }) =>
-      ligne(echapper(c.name), `${echapper(a.planName)} · fin : ${quand(a.end)}`, badge(s), bouton("renouveler", a.id, "Renouveler") + rappel(c, a))).join("") : vide("Aucun abonnement à relancer.");
+      ligne(nomClient(c.id, c.name), `${echapper(a.planName)} · fin : ${quand(a.end)}`, badge(s), bouton("renouveler", a.id, "Renouveler") + rappel(c, a))).join("") : vide("Aucun abonnement à relancer.");
     el("ab-impayes").innerHTML = r.impayes.length ? r.impayes.slice(0, 60).map(({ abonnement: a, reste }) =>
-      ligne(echapper(a.clientName), echapper(a.planName), argent(reste, a.currency), bouton("encaisser", a.id, "Encaisser") + bouton("supprimer-abonnement", a.id, "Annuler l'abonnement"))).join("") : vide("Aucun impayé.");
+      ligne(nomClient(a.clientId, a.clientName), echapper(a.planName), argent(reste, a.currency), bouton("encaisser", a.id, "Encaisser") + bouton("supprimer-abonnement", a.id, "Annuler l'abonnement"))).join("") : vide("Aucun impayé.");
 
     options("ab-client", d.clients.slice().sort(parNom).map((c) => [c.id, c.phone ? `${c.name} · ${c.phone}` : c.name]), "Nouveau client");
     options("ab-forfait", choixForfaits, forfaits.length ? "Choisir un forfait" : "Créez d'abord un forfait");
@@ -104,8 +138,8 @@ export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, e
     const recherche = (el("ab-recherche").value || "").trim().toLowerCase();
     const fiches = r.fiches.filter(({ client: c }) => !recherche || `${c.name} ${c.phone} ${c.area}`.toLowerCase().includes(recherche)).sort((a, b) => parNom(a.client, b.client));
     el("ab-clients").innerHTML = fiches.length ? fiches.slice(0, 100).map(({ client: c, dernier: a, statut }) =>
-      ligne(echapper(c.name), [c.phone, c.area].filter(Boolean).map(echapper).join(" · ") + (a ? `<br>${echapper(a.planName)} · du ${quand(a.start)} au ${quand(a.end)}` : ""), badge(statut),
-        (a ? bouton("renouveler", a.id, "Renouveler") + bouton("supprimer-abonnement", a.id, "Annuler l'abonnement") : "") + bouton("supprimer-client", c.id, "Supprimer le client"))).join("") : vide("Aucun client.");
+      ligne(nomClient(c.id, c.name), [c.phone, c.area].filter(Boolean).map(echapper).join(" · ") + (a ? `<br>${echapper(a.planName)} · du ${quand(a.start)} au ${quand(a.end)}` : ""), badge(statut),
+        bouton("profil", c.id, "Profil") + (a ? bouton("renouveler", a.id, "Renouveler") + bouton("supprimer-abonnement", a.id, "Annuler l'abonnement") : "") + bouton("supprimer-client", c.id, "Supprimer le client"))).join("") : vide("Aucun client.");
 
     el("ab-forfaits").innerHTML = forfaits.length ? forfaits.map((f) =>
       ligne(echapper(f.name), `${dureeTexte(f)} · ${f.dataGo ? echapper(f.dataGo) + " Go" : "données illimitées"}${f.speed ? " · " + echapper(f.speed) : ""}`, argent(f.price, f.currency),
@@ -120,7 +154,54 @@ export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, e
     const paiements = d.paiements.slice().sort((a, b) => String(b.date + b.createdAt).localeCompare(String(a.date + a.createdAt)));
     el("ab-paiements").innerHTML = paiements.length ? paiements.slice(0, 100).map((p) =>
       ligne(echapper(p.label), `${echapper(p.date)} · ${echapper(p.method)}${p.reference ? " · réf. " + echapper(p.reference) : ""}`, argent(p.amount, p.currency), bouton("supprimer-paiement", p.id, "Supprimer"))).join("") : vide("Aucun encaissement.");
+    rendreProfil();
   }
+
+
+  const jour = (iso) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
+
+  function preparerProfil() {
+    const pane = el("pane-abonnements");
+    if (!pane || el("ab-profil")) return;
+    if (!document.getElementById("ab-profil-style")) { const st = document.createElement("style"); st.id = "ab-profil-style"; st.textContent = CSS_PROFIL; document.head.appendChild(st); }
+    const dlg = document.createElement("dialog");
+    dlg.id = "ab-profil";
+    dlg.setAttribute("aria-label", "Profil du client");
+    dlg.innerHTML = `<div class="abp-tete"><div><h3 id="abp-nom"></h3><small id="abp-coord"></small></div><div id="abp-badge"></div><button type="button" class="btn btn-quiet" data-ab-fermer aria-label="Fermer">✕</button></div>
+<div id="abp-kpi" class="abp-kpi"></div><div id="abp-actions" class="abp-actions"></div><p id="abp-status" class="meta" role="status"></p>
+<form id="ab-form-profil" class="abp-form" hidden><input name="name" placeholder="Nom du client" maxlength="80" required><input name="phone" placeholder="Téléphone (+243…)" maxlength="30"><input name="area" placeholder="Quartier / zone" maxlength="60"><input name="note" placeholder="Note" maxlength="200"><div class="abp-actions"><button type="submit" class="btn">Enregistrer</button><button type="button" class="btn btn-quiet" data-ab-action="annuler-profil">Annuler</button></div></form>
+<h4>Abonnements</h4><div id="abp-abonnements"></div><h4>Encaissements</h4><div id="abp-paiements"></div>`;
+    pane.appendChild(dlg);
+    dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
+    dlg.addEventListener("close", () => { profilOuvert = ""; });
+  }
+
+  function rendreProfil() {
+    const dlg = el("ab-profil");
+    if (!dlg || !dlg.open) return;
+    const p = profilClientInternet(profilOuvert, d);
+    if (!p) return dlg.close();
+    const c = p.client;
+    el("abp-nom").textContent = c.name;
+    const coord = [c.phone, c.area].filter(Boolean).map(echapper).join(" · ") + (c.note ? `<br>${echapper(c.note)}` : "");
+    el("abp-coord").innerHTML = coord || "Aucune coordonnée enregistrée";
+    el("abp-badge").innerHTML = badge(p.statut);
+    el("abp-kpi").innerHTML = [["Abonnements", p.nombre], ["Total encaissé", deux(p.paye)], ["Reste à payer", deux(p.du)], ["Client depuis", p.depuis ? jour(p.depuis) : "—"]]
+      .map(([t, v]) => `<article><span>${t}</span><strong>${v}</strong></article>`).join("");
+    const impaye = p.lignes.find((l) => l.reste > 0);
+    const lien = lienWhatsApp(c.phone, p.dernier ? `Bonjour ${c.name}, votre abonnement internet « ${p.dernier.planName} » se termine le ${quand(p.dernier.end)}.` : `Bonjour ${c.name}, ici votre fournisseur internet.`);
+    el("abp-actions").innerHTML = (p.dernier ? bouton("renouveler", p.dernier.id, "Renouveler") : bouton("abonner", c.id, "Nouvel abonnement")) +
+      (impaye ? bouton("encaisser", impaye.abonnement.id, "Encaisser le reste") : "") +
+      (lien ? `<a class="btn btn-quiet" href="${echapper(lien)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : "") +
+      bouton("modifier-profil", c.id, "Modifier") + bouton("supprimer-client", c.id, "Supprimer le client");
+    el("abp-abonnements").innerHTML = p.lignes.length ? p.lignes.map(({ abonnement: a, statut, reste }) =>
+      ligne(echapper(a.planName), `du ${quand(a.start)} au ${quand(a.end)}`, badge(statut) + (reste > 0 ? ` · reste ${argent(reste, a.currency)}` : " · soldé"),
+        (reste > 0 ? bouton("encaisser", a.id, "Encaisser") : "") + bouton("supprimer-abonnement", a.id, "Annuler"))).join("") : vide("Aucun abonnement pour ce client.");
+    el("abp-paiements").innerHTML = p.encaissements.length ? p.encaissements.map((x) =>
+      ligne(echapper(x.label), `${echapper(x.date)} · ${echapper(x.method)}${x.reference ? " · réf. " + echapper(x.reference) : ""}`, argent(x.amount, x.currency), bouton("supprimer-paiement", x.id, "Supprimer"))).join("") : vide("Aucun encaissement.");
+  }
+
+  preparerProfil();
 
   function montrerVue(nom) {
     document.querySelectorAll("[data-ab-pane]").forEach((p) => { p.hidden = p.dataset.abPane !== nom; });
@@ -161,6 +242,17 @@ export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, e
     dire(`Abonnement enregistré, valable jusqu'au ${quand(abonnement.end)}.`);
   });
 
+  surEnvoi("ab-form-profil", async (form, v) => {
+    const c = d.clients.find((x) => x.id === profilOuvert);
+    if (!c) return;
+    const r = normaliserClient(v);
+    if (r.erreur) return dire(r.erreur);
+    await changer("clients", c.id, r.client);
+    for (const a of d.abonnements.filter((x) => x.clientId === c.id && x.clientName !== r.client.name)) await changer("abonnements", a.id, { clientName: r.client.name });
+    form.hidden = true;
+    dire("Coordonnées enregistrées.");
+  });
+
   surEnvoi("ab-form-paiement", async (form, v) => {
     const a = d.abonnements.find((x) => x.id === v.subscriptionId);
     if (!a) return dire("Choisissez l'abonnement à encaisser.");
@@ -183,6 +275,30 @@ export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, e
   });
 
   const ACTIONS = {
+    profil(id) {
+      if (!d.clients.some((x) => x.id === id)) return;
+      const dlg = el("ab-profil"); if (!dlg) return;
+      profilOuvert = id;
+      el("ab-form-profil").hidden = true;
+      dire("");
+      if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); }
+      rendreProfil();
+    },
+    "modifier-profil"(id) {
+      const c = d.clients.find((x) => x.id === id); if (!c) return;
+      const f = el("ab-form-profil");
+      for (const k of ["name", "phone", "area", "note"]) f.elements.namedItem(k).value = c[k] ?? "";
+      f.hidden = false;
+      f.elements.namedItem("name").focus();
+    },
+    "annuler-profil"() { el("ab-form-profil").hidden = true; },
+    abonner(id) {
+      montrerVue("clients");
+      el("ab-client").value = id;
+      el("ab-nouveau-client").hidden = true;
+      dire("Choisissez le forfait puis enregistrez.");
+      el("ab-form-abonnement").scrollIntoView({ block: "center" });
+    },
     renouveler(id) {
       const a = d.abonnements.find((x) => x.id === id); if (!a) return;
       montrerVue("clients");
@@ -241,8 +357,11 @@ export function creerAbonnements({ lire, creer, modifier, supprimer, nouvelId, e
   el("pane-abonnements")?.addEventListener("click", (ev) => {
     const vue = ev.target.closest("[data-ab-view]");
     if (vue) { dire(""); return montrerVue(vue.dataset.abView); }
+    if (ev.target.closest("[data-ab-fermer]")) return el("ab-profil")?.close();
     const b = ev.target.closest("[data-ab-action]");
-    if (b) ACTIONS[b.dataset.abAction]?.(b.dataset.id);
+    if (!b) return;
+    if (["renouveler", "encaisser", "abonner"].includes(b.dataset.abAction) && el("ab-profil")?.open) el("ab-profil").close();
+    ACTIONS[b.dataset.abAction]?.(b.dataset.id);
   });
   el("ab-form-forfait")?.addEventListener("reset", () => { forfaitModifie = ""; });
   window.addEventListener("mwrs-compte", () => {
