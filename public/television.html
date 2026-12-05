@@ -1500,6 +1500,25 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
 .menu-toggle .menu-count{font-size:0!important}
 .menu-toggle .menu-count::after{content:"▾";font-size:13px}
 .menu-toggle{background:transparent!important;border-color:var(--border)!important}
+/* Galerie TV épurée : cartes compactes avec pastille colorée */
+#tvGallery .tg-top{padding:12px 22px;border-bottom:0;background:transparent}
+#tvGallery .tg-top h2{font-size:18px}
+#tvGallery .tg-top input{border-radius:999px;background:#0f1722;border-color:#1f2a3a;padding:10px 16px}
+#tvGallery .tg-chips{padding:4px 22px 12px;border-bottom:1px solid #151b26;scrollbar-width:none}
+#tvGallery .tg-chips::-webkit-scrollbar{display:none}
+#tvGallery .tg-chips button{background:transparent;border-color:#1f2a3a;color:#9fb0c6;padding:7px 13px}
+#tvGallery .tg-chips button.on{background:#4cc9f0;color:#06202f}
+#tvGallery .tg-sec h3{margin:20px 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8fa0b8}
+#tvGallery .tg-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+#tvGallery .tg-card{flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;min-height:0;padding:10px 12px;border-radius:12px;border-color:#1a2434;background:#0c121b}
+#tvGallery .tg-card:hover,#tvGallery .tg-card:focus-visible{background:#111b2a;transform:none}
+#tvGallery .tg-card>div:not(.tg-ico){flex:1;min-width:0}
+#tvGallery .tg-name{font-size:13px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:normal;overflow-wrap:anywhere}
+#tvGallery .tg-top h2{flex:0 0 auto}
+#tvGallery .tg-top input{flex:1 1 260px}
+#tvGallery .tg-fav{position:static;margin-left:auto;flex:none}
+#tvGallery .tg-flag{flex:none;width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:22px;background:#142033}
+#tvGallery .tg-flag.mono{font-size:15px;font-weight:800;color:#fff;letter-spacing:.5px}
 </style>
 
 
@@ -4281,8 +4300,9 @@ function renderResume() {
     rubs.forEach(r => chip(r, tvRubLabel(r) + ' (' + groups.get(r).length + ')'));
     const card = ([key, st]) => {
       const rub = tvRubrique(st), b = document.createElement('div'); b.setAttribute('role', 'button'); b.tabIndex = 0; b.className = 'tg-card' + (key === tvCurrentStationKey && tvStationFrame && tvStationFrame.dataset.mwrsLoaded === '1' ? ' active' : ''); b.dataset.key = key;
-      const flag = document.createElement('span'); flag.className = 'tg-flag'; flag.textContent = (st.hls && tvFlag(st.language)) || (rub === 'Congo' ? '🇨🇩' : rub === 'Sport' ? '⚽' : rub === 'Swahili' ? '🇰🇪' : rub === 'English' ? '🌐' : rub === 'Francophone' ? '🇫🇷' : '📺');
-      const div = document.createElement('div'), nm = document.createElement('div'); nm.className = 'tg-name'; nm.innerHTML = st.name; const sub = document.createElement('div'); sub.className = 'tg-sub'; sub.textContent = tvRubLabel(rub).replace(/^\S+\s/, '') + (st.language && st.hls ? ' · ' + st.language : '');
+      const flag = document.createElement('span'); flag.className = 'tg-flag'; const drap = (st.hls && tvFlag(st.language)) || (rub === 'Congo' ? '🇨🇩' : rub === 'Swahili' ? '🇰🇪' : '');
+      if (drap) flag.textContent = drap; else { const nomBrut = String(st.name || '').replace(/<[^>]*>/g, '').trim(), mots = nomBrut.replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean); let h = 0; for (const c of nomBrut) h = (h * 31 + c.charCodeAt(0)) % 360; flag.classList.add('mono'); flag.textContent = ((mots[0] || '?')[0] + (mots[1] ? mots[1][0] : (mots[0] || '')[1] || '')).toUpperCase(); flag.style.background = 'linear-gradient(145deg,hsl(' + h + ',55%,38%),hsl(' + ((h + 40) % 360) + ',55%,24%))'; }
+      const div = document.createElement('div'), nm = document.createElement('div'); nm.className = 'tg-name'; nm.innerHTML = st.name; const sub = document.createElement('div'); sub.className = 'tg-sub'; sub.textContent = (tvGalRub === 'all' || tvGalRub === rub ? '' : tvRubLabel(rub).replace(/^\S+\s/, '')) + (st.language && st.hls ? (tvGalRub === 'all' || tvGalRub === rub ? '' : ' · ') + st.language : ''); if (!sub.textContent) sub.hidden = true;
       div.append(nm, sub);
       const fav = document.createElement('button'); fav.type = 'button'; fav.className = 'tg-fav' + (tvFavorites.includes(key) ? ' on' : ''); fav.textContent = tvFavorites.includes(key) ? '★' : '☆'; fav.title = 'Favori'; fav.dataset.fav = key;
       b.append(flag, div, fav); return b;
