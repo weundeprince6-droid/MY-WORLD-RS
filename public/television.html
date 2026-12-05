@@ -462,7 +462,8 @@ body{background:var(--bg)!important;color:var(--text)!important}
 #sidebar button.active,#ptabs button.active{background:var(--accent)!important;color:#fff!important}
 #playlist li{color:var(--text)!important}
 #playlist li:hover,#playlist li.grp{background:var(--panel2)!important}
-#playlist li.grp,#playlist li.current{color:var(--accent2)!important}
+#playlist li.grp{color:var(--accent2)!important}
+#playlist li.current{color:#fff!important}
 #playlist li.current{background:color-mix(in srgb,var(--accent) 22%,var(--panel))!important}
 #titleBar{background:var(--panel2)!important;color:var(--text)!important}
 #seekRow span.t,#empty,#panel .small{color:var(--muted)!important}
@@ -1521,6 +1522,34 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
 #tvGallery .tg-flag.logo{background:#fff!important;padding:4px}
 #tvGallery .tg-flag.logo img{max-width:100%;max-height:100%;object-fit:contain}
 #tvGallery .tg-flag.mono{font-size:15px;font-weight:800;color:#fff;letter-spacing:.5px}
+/* ── Lecture des films : même présentation que le lecteur TV (en-tête, liste en cartes, cadre vidéo, barre du bas étiquetée) ── */
+#mediaHead{display:none}
+body[data-mode="video"] #mediaHead,body[data-mode="audio"] #mediaHead{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#080d17,#0a1220)}
+#mediaHead .mh-brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:15px}
+#mediaHead .mh-logo{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#12a874,#0b7a55);color:#fff;font-size:12px;font-weight:900;letter-spacing:.5px}
+#mediaHead .mh-titre{flex:1;text-align:center;color:#f5bd43;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+#mediaHead button{padding:9px 16px;border-radius:11px;border:1px solid var(--border);background:var(--panel);color:#fff;font-weight:700;cursor:pointer}
+#mediaHead button:hover{border-color:var(--accent2)}
+body[data-mode="video"] #viewer,body[data-mode="audio"] #viewer{margin:14px 18px 0;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#000;flex:1 1 0;min-height:0}
+body[data-mode="video"] #titleBar,body[data-mode="audio"] #titleBar{margin:10px 18px 0;padding:11px 16px!important;border:1px solid var(--border)!important;border-radius:12px!important;background:var(--panel)!important}
+body[data-mode="video"] #titleBar #readerHomeBtn,body[data-mode="audio"] #titleBar #readerHomeBtn{display:none}
+body[data-mode="video"] #titleBar #nowPlaying,body[data-mode="audio"] #titleBar #nowPlaying{font-size:15px;font-weight:800;color:#fff}
+body[data-mode="video"] #controls,body[data-mode="audio"] #controls{margin:10px 18px 16px;padding:12px 18px 14px!important;border:1px solid var(--border)!important;border-radius:16px!important;background:linear-gradient(180deg,#0b1422,#08101b)!important}
+body[data-mode="video"] #btnPrev::after,body[data-mode="audio"] #btnPrev::after{content:" Précédent";font-weight:800}
+body[data-mode="video"] #btnNext::before,body[data-mode="audio"] #btnNext::before{content:"Suivant ";font-weight:800}
+body[data-mode="video"] #btnPrev,body[data-mode="video"] #btnNext,body[data-mode="audio"] #btnPrev,body[data-mode="audio"] #btnNext{width:auto!important;padding:0 16px!important;height:42px!important;font-size:14px!important;border-radius:11px!important}
+body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!important;height:48px!important;border-radius:14px!important}
+/* liste en cartes, comme les chaînes TV */
+#playlist li:not(.grp){gap:11px;padding:10px 12px;margin:0 0 7px;border:1px solid var(--border);border-radius:13px;background:linear-gradient(160deg,var(--panel2),var(--panel))}
+#playlist li:not(.grp):hover{border-color:var(--accent2)}
+#playlist li.current{border-color:#f5bd43!important;background:color-mix(in srgb,#f5bd43 12%,var(--panel))!important}
+#playlist li.sousgrp{padding-left:12px}
+#playlist li:not(.grp)>span:nth-of-type(1){order:-1;flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:linear-gradient(145deg,#1b3a5c,#12233a);font-size:18px}
+#playlist li:not(.grp) .nm{min-width:0;overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:700;font-size:12.5px;line-height:1.3}
+#playlist li .fav{background:none!important;border:0!important;box-shadow:none!important;order:5;appearance:none;-webkit-appearance:none;width:22px;height:22px;margin:0;display:grid;place-items:center;background:none;border:0}
+#playlist li .fav::after{content:"☆";font-size:19px;color:#8ea5bd;line-height:1}
+#playlist li .fav:checked::after{content:"★";color:#f5bd43}
+#playlist li .rm{order:6}
 </style>
 
 
@@ -1584,6 +1613,7 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
   </aside>
 
   <main id="stage">
+    <div id="mediaHead"><div class="mh-brand"><span class="mh-logo">MW</span><span>My World RS</span></div><div class="mh-titre">Lecture en cours</div><button id="mediaHeadBack" type="button" title="Revenir aux menus">← Retour</button></div>
     <div id="viewer" class="mode-empty">
       <div id="empty" class="layer">
         <div class="big">🎵 🎞 🖼</div>
@@ -3148,10 +3178,11 @@ $('tabs').onclick = (e) => {
 };
 const readerHomeBtn = $('readerHomeBtn'), readerApp = $('app');
 if (readerHomeBtn) readerHomeBtn.addEventListener('click', () => readerApp.classList.add('reader-home'));
+$('mediaHeadBack')?.addEventListener('click', () => readerApp.classList.add('reader-home'));
 // ── Retour partout : bouton « ← Retour », Échap, Alt+← , bouton souris « précédent » et touche retour d'Android ──
 const NAV_VUES = ['tvGallery', 'matchsPane', 'goalsPane', 'fifaPane', 'webReaderPane', 'radioPane', 'spotifyPane', 'tvDrivePane', 'mesFilmsPane', 'youtubePane'];
 const navVisible = (id) => { const e = $(id); return !!e && !e.hidden && e.getClientRects().length > 0; };
-const navOuvert = () => NAV_VUES.some(navVisible) || (!readerApp.classList.contains('reader-home') && document.body.classList.contains('tv-fullscreen'));
+const navOuvert = () => (NAV_VUES.some(navVisible) && !(navVisible('tvPane') && !navVisible('tvGallery') && !navVisible('matchsPane') && !navVisible('goalsPane') && !navVisible('fifaPane') && navVisible('tvStationFrame'))) || (!readerApp.classList.contains('reader-home') && document.body.classList.contains('tv-fullscreen'));
 function navAccueil() {
   for (const f of ['tvHide', 'tvDriveHide', 'youtubeHide', 'matchsHide', 'fifaHide', 'goalsHide', 'radioHide', 'spotifyHide', 'cacherOngletMesFilms']) { try { if (typeof window[f] === 'function') window[f](); else if (typeof globalThis[f] === 'function') globalThis[f](); } catch (e) {} }
   for (const f of [typeof tvHide === 'function' && tvHide, typeof tvDriveHide === 'function' && tvDriveHide, typeof youtubeHide === 'function' && youtubeHide, typeof matchsHide === 'function' && matchsHide, typeof fifaHide === 'function' && fifaHide, typeof goalsHide === 'function' && goalsHide, typeof radioHide === 'function' && radioHide, typeof spotifyHide === 'function' && spotifyHide]) { try { if (f) f(); } catch (e) {} }
