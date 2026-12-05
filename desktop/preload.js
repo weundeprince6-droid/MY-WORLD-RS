@@ -152,3 +152,14 @@ window.mwrsTelechargement = {
   afficher: (chemin) => inv('nat:dl-show', chemin),
   ecouter: (f) => { ecouteursDl.add(f); return () => ecouteursDl.delete(f); }
 };
+
+// Conversion pour la lecture des formats que le navigateur ne lit pas (AVI, WMV, FLV, MPG, HEVC, AC3…) : faite par ffmpeg dans l'application
+const ecouteursConv = new Set();
+ipcRenderer.on('nat:conv-event', (_e, m) => { for (const f of [...ecouteursConv]) { try { f(m); } catch (err) {} } });
+window.mwrsConversion = {
+  info: () => inv('nat:conv-info'),
+  lancer: (chemin, type, force) => inv('nat:conv-lancer', { chemin, type, force }),
+  annuler: (chemin) => inv('nat:conv-annuler', chemin),
+  url: (chemin) => urlFichier(chemin),
+  ecouter: (f) => { ecouteursConv.add(f); return () => ecouteursConv.delete(f); }
+};
