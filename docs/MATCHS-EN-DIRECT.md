@@ -20,3 +20,21 @@ La liste des matchs vient de plusieurs sites de la même famille, fusionnés par
 - Le lien de l'autre site est gardé comme source de secours (bouton « ↻ Autre source » dans le lecteur de match).
 - Toutes les heures sont ramenées à l'heure de Riyad par le Worker, puis converties à l'heure de l'appareil par le lecteur.
 - Pour ajouter un site : une ligne dans `SOURCES` (adresse + fuseau) et son nom d'hôte dans `PAGE_HOSTS`, dans `cloudflare-matchs/worker.js`.
+
+## VelKoora : football, basketball, historique, buteurs
+
+Le Worker `lecteur-pro-matchs` lit aussi VelKoora (heures en UTC, converties côté lecteur). Toutes ces routes sont réservées aux abonnés (jeton `lps_…`).
+
+| Route | Rôle | Cache |
+|---|---|---|
+| `/football` | scores, minute et statut du jour | 10 s |
+| `/events?m=<slug>` | buts d'un match (minute, buteur, passeur, penalty, csc) | 15 s |
+| `/basket` | scores et programme du basketball | 15 s |
+| `/history?date=AAAA-MM-JJ` | tous les matchs d'une date passée (depuis 2020, jusqu'à J+8) | 1 h si plus de 2 jours, sinon 15 s |
+
+Côté lecteur :
+- **📅 Historique** : choix de la date (calendrier, ◀ ▶), recherche d'équipe, clic sur un match = détail des buts. Les championnats prestigieux (Ligue des champions, Premier League, Liga, Serie A, Bundesliga, Ligue 1…) passent en premier ; les autres sont repliés. L'ordre est dans le tableau `matchsPrestige`.
+- **Traduction** : les noms arabes/anglais sont rendus en français (dictionnaires + translittération, `matchsFr`) ; les grands championnats ont leur nom français via `matchsLigues` (id → nom).
+- **Alertes de but** : minute et buteur affichés dans la bande et l'alerte.
+
+Points à surveiller : VelKoora peut bloquer les serveurs Cloudflare (le lecteur affiche alors « Impossible de charger ») ; l'application Windows doit être réinstallée pour chaque évolution.
