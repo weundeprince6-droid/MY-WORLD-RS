@@ -1518,6 +1518,8 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
 #tvGallery .tg-top input{flex:1 1 260px}
 #tvGallery .tg-fav{position:static;margin-left:auto;flex:none}
 #tvGallery .tg-flag{flex:none;width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:22px;background:#142033}
+#tvGallery .tg-flag.logo{background:#fff!important;padding:4px}
+#tvGallery .tg-flag.logo img{max-width:100%;max-height:100%;object-fit:contain}
 #tvGallery .tg-flag.mono{font-size:15px;font-weight:800;color:#fff;letter-spacing:.5px}
 </style>
 
@@ -4179,7 +4181,7 @@ function renderResume() {
     weather:'https://iptv-org.github.io/iptv/categories/weather.m3u', africa:'https://iptv-org.github.io/iptv/regions/afr.m3u'
   };
   const TV_FREE_THEME = { news:'Actualités', sports:'Sport', movies:'Films & séries', series:'Films & séries', documentary:'Documentaires & culture', culture:'Documentaires & culture', education:'Documentaires & culture', entertainment:'Divertissement', kids:'Enfants', music:'Musique', weather:'Météo', africa:'Afrique' };
-  const TV_FREE_CACHE = 'mwrs_tv_free_v1', TV_FREE_TTL = 24 * 3600 * 1000;
+  const TV_FREE_CACHE = 'mwrs_tv_free_v2', TV_FREE_TTL = 24 * 3600 * 1000;
   const tvFlag = code => /^[A-Za-z]{2}$/.test(code || '') ? String.fromCodePoint(...[...code.toUpperCase()].map(c => 127397 + c.charCodeAt(0))) : '';
   const tvEscape = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const tvHash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return h.toString(36); };
@@ -4197,23 +4199,30 @@ function renderResume() {
       if (!name) continue;
       // Pays : attribut tvg-country s'il existe, sinon la fin de l'identifiant (« Citizen.ke@SD » → KE)
       const country = (((line.match(/tvg-country="([^";]*)/i) || [])[1]) || ((line.match(/tvg-id="[^"@]*\.([a-z]{2})(?:@[^"]*)?"/i) || [])[1]) || '').toUpperCase();
-      out.push([name.slice(0, 80), url, theme, country]);
+      const logo = (((line.match(/tvg-logo="(https:\/\/[^"]{6,200})"/i) || [])[1]) || '');
+      out.push([name.slice(0, 80), url, theme, country, logo]);
     }
     return out;
   }
+  // Vrais logos : fournis par les playlists (tvg-logo) ; les chaînes de la liste fixe sont retrouvées par leur nom.
+  const tvLogoIndex = new Map();
+  function tvNomLogo(n) { return String(n || '').replace(/<[^>]*>|&[a-z#0-9]+;/gi, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\b(en direct|officiel|gratuit|payant|premium|hd|tv)\b/g, ' ').replace(/[^a-z0-9]+/g, ''); }
+  function tvLogoDe(st) { return (st && st.logo) || tvLogoIndex.get(tvNomLogo(st && st.name)) || ''; }
   function tvAddFree(list) {
     for (const k of Object.keys(tvStations)) if (tvStations[k].free) delete tvStations[k];
     // Une même chaîne existe souvent sous plusieurs adresses (Xumo, Samsung, Tubi…) : une seule carte, les autres adresses servent de secours.
     const groupes = new Map();
-    for (const [name, url, theme, country] of list) {
+    tvLogoIndex.clear();
+    for (const [name, url, theme, country, logo] of list) {
       const g = (name + '|' + country).toLowerCase();
       const e = groupes.get(g);
-      if (!e) groupes.set(g, { name, theme, country, urls: [url] });
-      else if (!e.urls.includes(url)) e.urls.push(url);
+      if (!e) groupes.set(g, { name, theme, country, urls: [url], logo: logo || '' });
+      else { if (!e.urls.includes(url)) e.urls.push(url); if (!e.logo && logo) e.logo = logo; }
+      if (logo) { const n = tvNomLogo(name); if (n && !tvLogoIndex.has(n)) tvLogoIndex.set(n, logo); }
     }
     for (const e of groupes.values()) {
       const cat = TV_FREE_BY_COUNTRY[e.country] || TV_FREE_THEME[e.theme] || 'Divertissement';
-      tvStations['f' + tvHash(e.urls[0])] = { name: tvEscape(e.name), category: cat, language: e.country, hls: e.urls[0], alts: e.urls.slice(1, 6), official: e.urls[0], free: true, url: '', note: '' };
+      tvStations['f' + tvHash(e.urls[0])] = { name: tvEscape(e.name), category: cat, language: e.country, hls: e.urls[0], alts: e.urls.slice(1, 6), official: e.urls[0], logo: e.logo || '', free: true, url: '', note: '' };
     }
   }
   let tvFreeLoading = null;
@@ -4305,6 +4314,8 @@ function renderResume() {
       const div = document.createElement('div'), nm = document.createElement('div'); nm.className = 'tg-name'; nm.innerHTML = st.name; const sub = document.createElement('div'); sub.className = 'tg-sub'; sub.textContent = (tvGalRub === 'all' || tvGalRub === rub ? '' : tvRubLabel(rub).replace(/^\S+\s/, '')) + (st.language && st.hls ? (tvGalRub === 'all' || tvGalRub === rub ? '' : ' · ') + st.language : ''); if (!sub.textContent) sub.hidden = true;
       div.append(nm, sub);
       const fav = document.createElement('button'); fav.type = 'button'; fav.className = 'tg-fav' + (tvFavorites.includes(key) ? ' on' : ''); fav.textContent = tvFavorites.includes(key) ? '★' : '☆'; fav.title = 'Favori'; fav.dataset.fav = key;
+      const lg = tvLogoDe(st);
+      if (lg) { const im = document.createElement('img'); im.src = lg; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; const gardeChoix = [...flag.childNodes]; im.onerror = () => { im.remove(); flag.classList.remove('logo'); gardeChoix.forEach(n => flag.appendChild(n)); }; flag.classList.add('logo'); flag.replaceChildren(im); }
       b.append(flag, div, fav); return b;
     };
     body.replaceChildren();
