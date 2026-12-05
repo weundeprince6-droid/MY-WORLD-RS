@@ -1550,6 +1550,24 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
 #playlist li .fav::after{content:"☆";font-size:19px;color:#8ea5bd;line-height:1}
 #playlist li .fav:checked::after{content:"★";color:#f5bd43}
 #playlist li .rm{order:6}
+/* ── Fichiers locaux : colonne de gauche dans le style du lecteur TV ── */
+#sidebar{background:linear-gradient(180deg,#080d17,#111a29)!important;border-right:1px solid #273246!important}
+#sidebar .side-head{padding:18px 16px 10px!important;border:0!important;gap:12px!important}
+#sidebar .brand-row h1{color:#f5bd43!important;font-size:22px!important;font-weight:800!important}
+#sidebar .btn-row{gap:9px!important}
+#sidebar .btn-row button{padding:11px 10px!important;border:0!important;border-radius:10px!important;background:linear-gradient(135deg,#1479b8,#0d5d94)!important;color:#fff!important;font-weight:800!important;font-size:13px!important}
+#sidebar .btn-row button:hover{filter:brightness(1.12)}
+#sidebar .row2{gap:9px!important}
+#sidebar #search{padding:11px 13px!important;border-radius:10px!important;background:#111927!important;border:1px solid #354258!important;color:#fff!important;font-size:13px!important}
+#sidebar #sort{padding:10px 9px!important;border-radius:10px!important;background:#141e2d!important;border:1px solid #354258!important;color:#f4f6fb!important;font-size:12px!important}
+#sidebar .menu-toggle{margin:0 16px 8px!important;width:calc(100% - 32px)!important;border-radius:10px!important;background:#131d2b!important;border:1px solid #354258!important}
+#sidebar #playlist{padding:4px 14px 10px!important}
+#playlist li:not(.grp){min-height:60px;background:#131d2b!important;border-color:transparent!important;border-radius:10px!important}
+#playlist li:not(.grp):hover{background:#1a293b!important;border-color:#53637b!important}
+#playlist li.current{background:linear-gradient(110deg,rgba(209,157,53,.25),rgba(209,157,53,.09))!important;border-color:#e2ad3c!important}
+#playlist li.grp{margin:8px 0 6px!important;border:1px solid #273246!important;border-radius:10px!important;background:#0e1623!important;text-transform:uppercase;letter-spacing:.08em;font-size:11px!important}
+#playlist li:not(.grp)>span:nth-of-type(1){width:46px;height:46px;border-radius:9px;font-size:22px}
+#sidebar .side-foot,#sidebar .foot{border-top:1px solid #1d2838!important;background:transparent!important}
 </style>
 
 
