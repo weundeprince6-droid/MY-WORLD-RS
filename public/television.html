@@ -4205,14 +4205,22 @@ function renderResume() {
     return out;
   }
   // Vrais logos : fournis par les playlists (tvg-logo) ; les chaînes de la liste fixe sont retrouvées par leur nom.
-  const tvLogoIndex = new Map();
+  // Mémoire permanente : les logos déjà connus ne sont jamais effacés (adresses dans le stockage local, images dans IndexedDB → visibles même hors ligne).
+  const TV_LOGOS_LS = 'mwrs_tv_logos_v1';
+  const tvLogoIndex = new Map(); try { for (const [k, v] of JSON.parse(localStorage.getItem(TV_LOGOS_LS) || '[]')) tvLogoIndex.set(k, v); } catch {}
+  let tvLogoSaveT = 0;
+  function tvLogosEnregistrer() { clearTimeout(tvLogoSaveT); tvLogoSaveT = setTimeout(() => { try { localStorage.setItem(TV_LOGOS_LS, JSON.stringify([...tvLogoIndex])); } catch {} }, 1500); }
+  const tvLogoDB = new Promise(res => { try { const r = indexedDB.open('mwrs_logos', 1); r.onupgradeneeded = () => r.result.createObjectStore('b'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
+  const tvLogoIdb = (mode, fn) => tvLogoDB.then(db => db ? new Promise(res => { try { const t = db.transaction('b', mode), rq = fn(t.objectStore('b')); rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); } catch { res(null); } }) : null);
+  const tvLogoGet = (url) => tvLogoIdb('readonly', st => st.get(url));
+  const tvLogoVus = new Set();
+  function tvLogoGarder(url) { if (tvLogoVus.has(url)) return; tvLogoVus.add(url); tvLogoGet(url).then(b => { if (b) return; return fetch(url, { mode: 'cors', referrerPolicy: 'no-referrer' }).then(r => r.ok ? r.blob() : null).then(bl => { if (bl && bl.size > 0 && bl.size < 400000 && /^image\//.test(bl.type)) return tvLogoIdb('readwrite', st => st.put(bl, url)); }); }).catch(() => {}); }
   function tvNomLogo(n) { return String(n || '').replace(/<[^>]*>|&[a-z#0-9]+;/gi, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\b(en direct|officiel|gratuit|payant|premium|hd|tv)\b/g, ' ').replace(/[^a-z0-9]+/g, ''); }
   function tvLogoDe(st) { return (st && st.logo) || tvLogoIndex.get(tvNomLogo(st && st.name)) || ''; }
   function tvAddFree(list) {
     for (const k of Object.keys(tvStations)) if (tvStations[k].free) delete tvStations[k];
     // Une même chaîne existe souvent sous plusieurs adresses (Xumo, Samsung, Tubi…) : une seule carte, les autres adresses servent de secours.
     const groupes = new Map();
-    tvLogoIndex.clear();
     for (const [name, url, theme, country, logo] of list) {
       const g = (name + '|' + country).toLowerCase();
       const e = groupes.get(g);
@@ -4220,6 +4228,8 @@ function renderResume() {
       else { if (!e.urls.includes(url)) e.urls.push(url); if (!e.logo && logo) e.logo = logo; }
       if (logo) { const n = tvNomLogo(name); if (n && !tvLogoIndex.has(n)) tvLogoIndex.set(n, logo); }
     }
+    for (const e of groupes.values()) if (e.logo) { const n = tvNomLogo(e.name); if (n) tvLogoIndex.set(n, e.logo); }
+    tvLogosEnregistrer();
     for (const e of groupes.values()) {
       const cat = TV_FREE_BY_COUNTRY[e.country] || TV_FREE_THEME[e.theme] || 'Divertissement';
       tvStations['f' + tvHash(e.urls[0])] = { name: tvEscape(e.name), category: cat, language: e.country, hls: e.urls[0], alts: e.urls.slice(1, 6), official: e.urls[0], logo: e.logo || '', free: true, url: '', note: '' };
@@ -4315,7 +4325,7 @@ function renderResume() {
       div.append(nm, sub);
       const fav = document.createElement('button'); fav.type = 'button'; fav.className = 'tg-fav' + (tvFavorites.includes(key) ? ' on' : ''); fav.textContent = tvFavorites.includes(key) ? '★' : '☆'; fav.title = 'Favori'; fav.dataset.fav = key;
       const lg = tvLogoDe(st);
-      if (lg) { const im = document.createElement('img'); im.src = lg; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; const gardeChoix = [...flag.childNodes]; im.onerror = () => { im.remove(); flag.classList.remove('logo'); gardeChoix.forEach(n => flag.appendChild(n)); }; flag.classList.add('logo'); flag.replaceChildren(im); }
+      if (lg) { const im = document.createElement('img'); im.src = lg; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; const gardeChoix = [...flag.childNodes]; const repli = () => { im.remove(); flag.classList.remove('logo'); gardeChoix.forEach(n => flag.appendChild(n)); }; im.onload = () => tvLogoGarder(lg); im.onerror = () => { if (im.dataset.idb) return repli(); im.dataset.idb = '1'; tvLogoGet(lg).then(bl => { if (bl) im.src = URL.createObjectURL(bl); else repli(); }); }; flag.classList.add('logo'); flag.replaceChildren(im); }
       b.append(flag, div, fav); return b;
     };
     body.replaceChildren();
