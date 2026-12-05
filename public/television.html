@@ -1485,6 +1485,21 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
  #goalsPane .goals-controls{left:7px;right:7px;bottom:7px}
 }
 
+/* Écran épuré : commandes secondaires repliées derrière « ⋯ » */
+#controls:not(.plus) .xtra{display:none!important}
+#btnMore{font-weight:800;letter-spacing:1px}
+#controls.plus #btnMore{background:var(--accent)!important;color:#fff!important}
+#controls{border:0!important;box-shadow:none!important;background:transparent!important;padding:6px 6px 10px!important}
+#btnRow{justify-content:center!important;gap:18px!important}
+#titleBar{border:0!important;background:transparent!important;padding:6px 6px!important;font-weight:600!important}
+#titleBar #favBtn{border:0!important;background:transparent!important;color:var(--muted)!important;font-size:13px!important}
+#titleBar #favBtn.on{color:#f5c542!important}
+#titleBar #readerHomeBtn{border:0!important;background:var(--panel2)!important}
+.brand-row #btnRestart{font-size:0!important;width:32px;height:32px;padding:0!important;border-color:var(--border)!important}
+.brand-row #btnRestart::before{content:"↻";font-size:15px}
+.menu-toggle .menu-count{font-size:0!important}
+.menu-toggle .menu-count::after{content:"▾";font-size:13px}
+.menu-toggle{background:transparent!important;border-color:var(--border)!important}
 </style>
 
 
@@ -1856,6 +1871,7 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
           <button id="btnMute" title="Muet (M)">🔊</button>
           <input id="volume" type="range" min="0" max="200" value="100" title="Volume (jusqu'à 200 %)" />
           <button id="btnInfo" title="Informations (I)">ℹ</button>
+          <button id="btnMore" type="button" title="Plus de commandes (aléatoire, vitesse, A-B, sous-titres, capture, infos…)">⋯</button>
           <button id="btnFull" title="Plein écran (F)">⛶</button>
         </div>
       </div>
@@ -2973,6 +2989,12 @@ function toggleInfo() {
   box.classList.add('show');
 }
 $('btnInfo').onclick = toggleInfo;
+// Écran épuré : commandes secondaires repliées derrière « ⋯ »
+['btnShuffle','btnStop','btnRepeat','speed','btnAB','btnSubs','btnShot','btnPip','btnInfo'].forEach(id => $(id)?.classList.add('xtra'));
+{ const ctl = $('controls'), mb = $('btnMore'); let on = false;
+  try { on = localStorage.getItem('lpPlus') === '1'; } catch (e) {}
+  const maj = () => { ctl.classList.toggle('plus', on); mb.setAttribute('aria-pressed', on); };
+  mb.addEventListener('click', () => { on = !on; try { localStorage.setItem('lpPlus', on ? '1' : '0'); } catch (e) {} maj(); }); maj(); }
 
 // ================= Images =================
 const applyT = () => { image.style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`; };
