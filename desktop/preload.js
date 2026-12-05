@@ -158,6 +158,7 @@ const ecouteursConv = new Set();
 ipcRenderer.on('nat:conv-event', (_e, m) => { for (const f of [...ecouteursConv]) { try { f(m); } catch (err) {} } });
 window.mwrsConversion = {
   info: () => inv('nat:conv-info'),
+  installer: () => inv('nat:conv-installer'),
   lancer: (chemin, type, force) => inv('nat:conv-lancer', { chemin, type, force }),
   annuler: (chemin) => inv('nat:conv-annuler', chemin),
   url: (chemin) => urlFichier(chemin),
