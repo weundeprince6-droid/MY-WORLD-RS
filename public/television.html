@@ -1593,6 +1593,26 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
 #mesFilmsPane>div:first-child button:hover{border-color:#f5bd43!important}
 #mesFilmsStatus{margin:0 0 6px!important;padding:8px 10px!important;font-size:11.5px!important;border-radius:9px!important}
 #mesFilmsStatus.ok{display:none!important}
+/* Suivi de l'installation / conversion */
+#convPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;width:min(480px,92vw);padding:20px 22px;border:1px solid #354258;border-radius:16px;background:linear-gradient(180deg,#0e1726,#0a111d);box-shadow:0 20px 60px rgba(0,0,0,.6);color:#e8edf6;display:flex;flex-direction:column;gap:12px}
+#convPanel[hidden]{display:none}
+#convPanel .cp-t{display:flex;align-items:center;gap:10px;font-size:15px}
+#convPanel .cp-i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#1479b8,#0d5d94);font-size:17px}
+#convPanel.err .cp-i{background:#a63232}#convPanel.ok .cp-i{background:#12a874}
+#convPanel .cp-x{font-size:13px;line-height:1.5;color:#c3cddb}
+#convPanel .cp-etapes{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#7d8da3}
+#convPanel .cp-etapes .cours{color:#f5bd43;font-weight:700}#convPanel .cp-etapes .fait{color:#4cc9a0}
+#convPanel .cp-etapes:empty{display:none}
+#convPanel .cp-b{height:10px;border-radius:99px;background:#1b2638;overflow:hidden}
+#convPanel .cp-b i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#1479b8,#4cc9f0);transition:width .35s ease}
+#convPanel .cp-b.ind i{width:35%!important;animation:cpind 1.1s ease-in-out infinite alternate}
+@keyframes cpind{from{margin-left:0}to{margin-left:65%}}
+#convPanel .cp-d{font-size:12px;color:#9fb0c6;min-height:15px}
+#convPanel .cp-d:empty{display:none}
+#convPanel .cp-btns{display:flex;gap:10px;justify-content:flex-end}
+#convPanel .cp-btns:empty{display:none}
+#convPanel .cp-btns button{padding:10px 16px;border-radius:10px;border:1px solid #354258;background:#131d2b;color:#fff;font-weight:700;cursor:pointer}
+#convPanel .cp-btns button.prim{background:linear-gradient(135deg,#1479b8,#0d5d94);border-color:transparent}
 </style>
 
 
@@ -2720,27 +2740,81 @@ function chargerFFmpeg() {
 // Application Windows : conversion par ffmpeg (AVI, WMV, FLV, MPG, HEVC, AC3, DTS…), résultat gardé en cache pour les lectures suivantes
 window.mwTest = { items: () => items, play: (i) => play(i) }; // points d'entrée pour les tests
 const cheminNatif = (it) => (it && it.handle && it.handle.__nat && it.handle.path) || (it && it.file && it.file._n && it.file._n.chemin) || '';
+// Fenêtre de suivi : installation du moteur de conversion, analyse et conversion (avec progression, vitesse, annulation)
+const convPanel = (() => {
+  const el = document.createElement('div'); el.id = 'convPanel'; el.hidden = true; el.setAttribute('role', 'dialog');
+  el.innerHTML = '<div class="cp-t"><span class="cp-i">⚙</span><strong class="cp-titre"></strong></div><div class="cp-x"></div><div class="cp-etapes"></div><div class="cp-b"><i></i></div><div class="cp-d"></div><div class="cp-btns"></div>';
+  document.body.appendChild(el);
+  const q = (c) => el.querySelector(c);
+  return {
+    show(o) {
+      el.hidden = false; el.classList.toggle('err', !!o.erreur); el.classList.toggle('ok', !!o.ok);
+      q('.cp-i').textContent = o.erreur ? '⚠' : o.ok ? '✓' : '⚙'; q('.cp-titre').textContent = o.titre || '';
+      q('.cp-x').textContent = o.texte || '';
+      const et = q('.cp-etapes'); et.replaceChildren();
+      (o.etapes || []).forEach((t, i) => { const e = document.createElement('span'); e.textContent = (i < o.etape ? '✓ ' : i === o.etape ? '● ' : '○ ') + t; e.className = i < o.etape ? 'fait' : i === o.etape ? 'cours' : ''; et.appendChild(e); });
+      const bar = q('.cp-b'); bar.hidden = o.pct === undefined; bar.classList.toggle('ind', o.pct === null);
+      if (typeof o.pct === 'number') bar.firstChild.style.width = Math.max(2, Math.min(100, o.pct)) + '%';
+      q('.cp-d').textContent = o.detail || '';
+      const bt = q('.cp-btns'); bt.replaceChildren();
+      (o.btns || []).forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x.label; if (x.primaire) b.className = 'prim'; b.onclick = x.fn; bt.appendChild(b); });
+    },
+    hide() { el.hidden = true; }
+  };
+})();
+const fmtOctets = (b) => b >= 1e9 ? (b / 1073741824).toFixed(2) + ' Go' : (b / 1048576).toFixed(b >= 1e8 ? 0 : 1) + ' Mo';
 function convertirNatif(it, base, chemin, o) {
   o = o || {};
   const M = window.mwrsConversion, media = it.type === 'audio' ? audio : video;
   const info = (t) => { if (items[current] === it && !o.discret) $('nowPlaying').textContent = base + ' — ' + t; else if (items[current] === it && t) osd(t); };
+  const ETAPES = ['Téléchargement', 'Vérification', 'Préparation'];
+  const titre = 'Lecture de ce format : ' + (extOf(it.name) || 'vidéo').toUpperCase();
   return new Promise(async (resolve) => {
+    let off = null, annule = false, t0 = 0, dernier = { r: 0, t: 0, v: 0 };
     const fin = (ok) => { try { off && off(); } catch (e) {} resolve(ok); };
-    let off = null, demande = false;
+    const annuler = () => { annule = true; M.annuler(chemin).catch(() => {}); M.annuler('__outils').catch(() => {}); convPanel.hide(); };
+    const echec = (texte) => {
+      it.convEchec = true; convPanel.hide();
+      if (o.discret) { fin(false); return; }
+      convPanel.show({ titre, erreur: true, texte: 'Impossible de préparer ce fichier : ' + texte, btns: [
+        { label: '↻ Réessayer', primaire: true, fn: () => { convPanel.hide(); it.convEchec = false; convertirNatif(it, base, chemin, { ...o, deja: true }); } },
+        { label: 'Fermer', fn: () => convPanel.hide() }] });
+      diagnostiquerVideo(it).then((d) => { if (items[current] === it) $('nowPlaying').textContent = base + ' — ' + d; });
+      fin(false);
+    };
     const etat = await M.info().catch(() => null);
-    if (etat && etat.indisponible) { it.convEchec = true; info(etat.indisponible); return fin(false); }
+    if (etat && etat.indisponible) { it.convEchec = true; if (!o.discret) convPanel.show({ titre, erreur: true, texte: etat.indisponible, btns: [{ label: 'Fermer', fn: () => convPanel.hide() }] }); return fin(false); }
     if (etat && !etat.pret && !o.deja) {
-      const ok = window.confirm('Ce fichier utilise un format que le lecteur ne sait pas lire directement (' + (extOf(it.name) || 'vidéo').toUpperCase() + ').\n\nPour le lire comme VLC, le lecteur doit télécharger une seule fois son moteur de conversion (environ 130 Mo). Ensuite, tous les formats (AVI, MKV, WMV, FLV, MPG, HEVC, AC3, DTS…) seront lus, et chaque fichier converti est gardé pour être relu instantanément.\n\nTélécharger maintenant ?');
-      if (!ok) { it.convEchec = true; const d = await diagnostiquerVideo(it); info('conversion refusée par vous. ' + d); return fin(false); }
+      if (o.discret) { it.convVerifie = true; return fin(false); } // détection silencieuse : on ne dérange pas, on proposera à la prochaine erreur
+      const ok = await new Promise((r) => convPanel.show({ titre, texte: 'Ce fichier utilise un format que le lecteur ne sait pas lire directement. Pour le lire comme VLC (AVI, MKV, WMV, FLV, MPG, HEVC, AC3, DTS…), le lecteur doit installer une seule fois son moteur de conversion : environ 130 Mo à télécharger. Chaque fichier converti est ensuite gardé pour être relu instantanément.', btns: [
+        { label: '⬇ Installer maintenant', primaire: true, fn: () => r(true) }, { label: 'Plus tard', fn: () => r(false) }] }));
+      if (!ok) { it.convEchec = true; convPanel.hide(); const d = await diagnostiquerVideo(it); info('installation reportée. ' + d); return fin(false); }
     }
+    const montrerOutils = (m) => {
+      const ph = m.phase || 'telechargement', n = ph === 'telechargement' ? 0 : ph === 'verification' ? 1 : 2;
+      const maintenant = Date.now(); let detail = '';
+      if (ph === 'telechargement') {
+        if (!t0) t0 = maintenant;
+        if (maintenant - dernier.t > 700) { const v = dernier.t ? (m.recu - dernier.r) / ((maintenant - dernier.t) / 1000) : 0; dernier = { r: m.recu, t: maintenant, v: dernier.v ? dernier.v * 0.6 + v * 0.4 : v }; }
+        detail = (m.total ? fmtOctets(m.recu) + ' / ' + fmtOctets(m.total) : fmtOctets(m.recu || 0)) + (dernier.v > 1000 ? ' · ' + fmtOctets(dernier.v) + '/s' : '') + (m.total && dernier.v > 1000 ? ' · ~' + Math.max(1, Math.round((m.total - m.recu) / dernier.v)) + ' s restantes' : '');
+      }
+      convPanel.show({ titre: 'Installation du moteur de conversion', texte: ph === 'telechargement' ? 'Téléchargement du moteur en cours… (une seule fois)' : ph === 'verification' ? 'Vérification de l’intégrité du fichier téléchargé…' : 'Préparation du moteur (extraction)…',
+        etapes: ETAPES, etape: n, pct: ph === 'telechargement' ? (m.pct || 0) : null, detail, btns: [{ label: 'Annuler', fn: annuler }] });
+      info('installation du moteur de conversion… ' + (ph === 'telechargement' ? (m.pct || 0) + ' %' : ph));
+    };
     off = M.ecouter((m) => {
-      if (m.cle !== chemin) return;
-      if (m.etat === 'outils') info('téléchargement du moteur de conversion… ' + m.pct + ' %');
-      else if (m.etat === 'analyse') info('analyse du fichier…');
-      else if (m.etat === 'conversion') info((m.mode === 'remux' ? 'préparation du fichier' : 'conversion de la vidéo et du son') + '… ' + (m.pct || 0) + ' %');
-      else if (m.etat === 'inutile') { it.convVerifie = true; fin(false); }
-      else if (m.etat === 'annule') fin(false);
-      else if (m.etat === 'erreur') { it.convEchec = true; diagnostiquerVideo(it).then((d) => { if (items[current] === it) $('nowPlaying').textContent = base + ' — conversion impossible (' + m.texte + '). ' + d; }); fin(false); }
+      if (m.cle !== chemin && m.cle !== '__outils') return;
+      if (annule && m.etat !== 'annule') return;
+      if (m.etat === 'outils') { if (!o.discret) montrerOutils(m); }
+      else if (m.etat === 'analyse') { if (!o.discret) convPanel.show({ titre, texte: 'Analyse du fichier…', pct: null, btns: [{ label: 'Annuler', fn: annuler }] }); info('analyse du fichier…'); }
+      else if (m.etat === 'conversion') {
+        const pct = m.pct || 0, remux = m.mode === 'remux';
+        if (!o.discret) convPanel.show({ titre, texte: (remux ? 'Préparation du fichier' : 'Conversion de la vidéo et du son') + ' : ' + it.name, pct, detail: pct + ' %' + (remux ? ' — opération rapide' : ' — peut prendre quelques minutes, le résultat sera gardé'), btns: [{ label: 'Annuler', fn: annuler }] });
+        info((remux ? 'préparation du fichier' : 'conversion') + '… ' + pct + ' %');
+      }
+      else if (m.etat === 'inutile') { it.convVerifie = true; convPanel.hide(); fin(false); }
+      else if (m.etat === 'annule') { convPanel.hide(); fin(false); }
+      else if (m.etat === 'erreur') echec(m.texte || 'erreur inconnue');
       else if (m.etat === 'fin') {
         it.converti = true; it.error = false; it.convChemin = m.chemin;
         if (items[current] === it) {
@@ -2749,12 +2823,12 @@ function convertirNatif(it, base, chemin, o) {
           if (reprise) media.addEventListener('loadedmetadata', () => { try { media.currentTime = reprise; } catch (e) {} }, { once: true });
           $('nowPlaying').textContent = it.name; document.title = it.name + ' — Lecteur Pro';
           media.play().catch(() => {}); renderList(); updatePlayBtn();
-          if (m.cache === false || !m.cache) osd('Fichier converti pour la lecture');
         }
+        if (!o.discret) { convPanel.show({ titre, ok: true, texte: m.cache ? 'Fichier déjà converti : lecture immédiate.' : 'Fichier prêt : la lecture démarre.' }); setTimeout(() => convPanel.hide(), 1400); }
         fin(true);
       }
     });
-    M.lancer(chemin, it.type === 'audio' ? 'audio' : 'video', !o.discret).catch(() => { it.convEchec = true; fin(false); });
+    M.lancer(chemin, it.type === 'audio' ? 'audio' : 'video', !o.discret).catch((e) => echec(String((e && e.message) || e)));
   });
 }
 // Lecture sans son ou image noire (codec non pris en charge mais aucune erreur) : l'application le détecte et convertit

@@ -156,7 +156,13 @@ function configurerPont() {
     convertirPourLecture(o.chemin, o.type === 'audio' ? 'audio' : 'video', !!o.force, envoyer);
     return { ok: true };
   });
-  ipcMain.handle('nat:conv-annuler', async (e, chemin) => { if (sur(e)) arreterConversion(chemin); });
+  ipcMain.handle('nat:conv-installer', async (e) => {
+    if (!sur(e)) return { erreur: 'refusé' };
+    const envoyer = (m) => { try { if (!e.sender.isDestroyed()) e.sender.send('nat:conv-event', { cle: '__outils', ...m }); } catch (err) {} };
+    try { await preparerFfmpegSeul(envoyer); envoyer({ etat: 'outils-fin' }); return { ok: true }; }
+    catch (err) { const m = String((err && err.message) || err); envoyer({ etat: registreFf.annule ? 'annule' : 'erreur', texte: m }); return { erreur: m }; }
+  });
+  ipcMain.handle('nat:conv-annuler', async (e, chemin) => { if (!sur(e)) return; if (chemin === '__outils') arreterInstallFf(); else arreterConversion(chemin); });
   ipcMain.handle('nat:dl-show', async (e, p) => { if (sur(e) && estAutorise(p) && fs.existsSync(p)) shell.showItemInFolder(p); });
 }
 
@@ -179,17 +185,18 @@ function dossierDl() {
 }
 function memoriserDossierDl(d) { try { fs.writeFileSync(fichierReglagesDl(), JSON.stringify({ dossier: d })); } catch (e) {} }
 
-function telechargerFichier(url, dest, surProgres, redirections = 6) {
+function telechargerFichier(url, dest, surProgres, redirections = 6, registre) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { headers: { 'User-Agent': 'LecteurPro' } }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirections > 0) {
-        res.resume(); return resolve(telechargerFichier(new URL(res.headers.location, url).toString(), dest, surProgres, redirections - 1));
+        res.resume(); return resolve(telechargerFichier(new URL(res.headers.location, url).toString(), dest, surProgres, redirections - 1, registre));
       }
       if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
       const total = parseInt(res.headers['content-length'], 10) || 0; let recu = 0;
       res.on('data', (c) => { recu += c.length; if (surProgres) surProgres(recu, total); });
       pipeline(res, fs.createWriteStream(dest)).then(resolve, reject);
     });
+    if (registre) registre.req = req;
     req.on('error', reject); req.setTimeout(30000, () => req.destroy(new Error('délai dépassé')));
   });
 }
@@ -220,12 +227,13 @@ async function installerPython(surProgres) {
     fs.appendFileSync(path.join(dest, pth), '\r\n..\\yt-dlp.pyz\r\n');
   } catch (err) { fs.rmSync(dest, { recursive: true, force: true }); throw err; } finally { supprimerSilencieux(tmp); }
 }
-async function installerFfmpeg(surProgres, surExtraction) {
+async function installerFfmpeg(surProgres, surExtraction, surVerification, registre) {
   const nom = choixDl().ffmpegZip, zip = path.join(dossierOutils(), nom + '.tmp');
   fs.mkdirSync(dossierOutils(), { recursive: true });
   try {
     const sommes = TL.lireSommes(await httpGet(SORTIE_FFMPEG + 'checksums.sha256'));
-    await telechargerFichier(SORTIE_FFMPEG + nom, zip, surProgres);
+    await telechargerFichier(SORTIE_FFMPEG + nom, zip, surProgres, 6, registre);
+    if (surVerification) surVerification();
     await TL.verifierFichier(zip, sommes, nom);
     surExtraction();
     for (const exe of ['ffprobe', 'ffmpeg']) { // ffmpeg en dernier : sa présence signale que tout est prêt
@@ -262,13 +270,31 @@ const cheminFfprobe = () => path.join(dossierOutils(), 'ffprobe.exe');
 const ffmpegPret = () => fs.existsSync(cheminFfmpeg()) && fs.existsSync(cheminFfprobe());
 const dossierConv = () => path.join(app.getPath('userData'), 'conversions');
 let installationFf = null;
+const registreFf = { req: null, annule: false };
+const messageReseau = (err) => {
+  const t = String((err && (err.code || err.message)) || err);
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|délai dépassé|socket hang up|aborted/i.test(t)) return 'connexion internet impossible ou interrompue (' + t + ')';
+  if (/HTTP 4|HTTP 5/.test(t)) return 'le serveur de téléchargement a répondu ' + t;
+  if (/ENOSPC/.test(t)) return 'espace disque insuffisant';
+  return t;
+};
+function arreterInstallFf() { registreFf.annule = true; try { if (registreFf.req) registreFf.req.destroy(new Error('annulé')); } catch (e) {} }
 function preparerFfmpegSeul(emettre) {
   if (ffmpegPret()) return Promise.resolve();
   if (!choixDl().ffmpegZip) return Promise.reject(new Error('Conversion automatique indisponible sur ce système.'));
   if (!installationFf) {
+    registreFf.annule = false; registreFf.req = null;
     installationFf = (async () => {
-      emettre({ etat: 'outils', pct: 0 });
-      await installerFfmpeg((r, t) => t && emettre({ etat: 'outils', pct: Math.round(r / t * 92) }), () => emettre({ etat: 'outils', pct: 95 }));
+      emettre({ etat: 'outils', phase: 'telechargement', pct: 0, recu: 0, total: 0 });
+      try {
+        await installerFfmpeg(
+          (r, t) => emettre({ etat: 'outils', phase: 'telechargement', pct: t ? Math.round(r / t * 100) : 0, recu: r, total: t }),
+          () => emettre({ etat: 'outils', phase: 'extraction' }),
+          () => emettre({ etat: 'outils', phase: 'verification' }),
+          registreFf);
+      } catch (err) { throw new Error(registreFf.annule ? 'annulé' : 'installation impossible : ' + messageReseau(err)); }
+      if (!ffmpegPret()) throw new Error('installation incomplète : ffmpeg introuvable après extraction');
+      emettre({ etat: 'outils', phase: 'pret', pct: 100 });
     })().finally(() => { installationFf = null; });
   }
   return installationFf;
@@ -276,7 +302,7 @@ function preparerFfmpegSeul(emettre) {
 const conversions = new Map(); // chemin -> { enfant, annule }
 function arreterConversion(chemin) {
   const c = conversions.get(chemin); if (!c) return;
-  c.annule = true;
+  c.annule = true; arreterInstallFf();
   if (c.enfant && c.enfant.pid) { if (process.platform === 'win32') execFile('taskkill', ['/pid', String(c.enfant.pid), '/T', '/F'], () => {}); else c.enfant.kill(); }
 }
 const sonder = (fichier) => new Promise((resolve, reject) => {
