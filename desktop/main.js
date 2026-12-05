@@ -7,9 +7,11 @@ const path = require('path');
 const fs = require('fs');
 const https = require('https');
 const os = require('os');
+const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const { pipeline } = require('stream/promises');
 const TL = require('./telechargement.js');
+const { planConversion, argsConversion } = require('./conversion.js');
 
 const ORIGINE = 'https://weundeprince6-droid.github.io';
 const URL_EN_LIGNE = ORIGINE + '/MY-WORLD-RS/television.html';
@@ -43,6 +45,7 @@ function autoriser(p) {
 function estAutorise(p) {
   if (!p || typeof p !== 'string') return false;
   const r = path.resolve(p).toLowerCase();
+  if (r.startsWith(path.join(app.getPath('userData'), 'conversions').toLowerCase() + path.sep)) return true; // fichiers convertis par le lecteur
   return racines.some((x) => { const y = x.toLowerCase(); return r === y || r.startsWith(y.endsWith(path.sep) ? y : y + path.sep); });
 }
 
@@ -145,6 +148,15 @@ function configurerPont() {
     return { job };
   });
   ipcMain.handle('nat:dl-cancel', async (e, job) => { if (sur(e)) arreter(job); });
+  // Lecture de tous les formats (comme VLC) : conversion par ffmpeg, mise en cache pour les lectures suivantes
+  ipcMain.handle('nat:conv-info', async (e) => (sur(e) ? { pret: ffmpegPret(), indisponible: choixDl().ffmpegZip ? '' : 'Ce système ne permet pas la conversion automatique.' } : null));
+  ipcMain.handle('nat:conv-lancer', async (e, o) => {
+    if (!sur(e) || !o || typeof o.chemin !== 'string' || !estAutorise(o.chemin) || !fs.existsSync(o.chemin)) return { erreur: 'refusé' };
+    const envoyer = (m) => { try { if (!e.sender.isDestroyed()) e.sender.send('nat:conv-event', { cle: o.chemin, ...m }); } catch (err) {} };
+    convertirPourLecture(o.chemin, o.type === 'audio' ? 'audio' : 'video', !!o.force, envoyer);
+    return { ok: true };
+  });
+  ipcMain.handle('nat:conv-annuler', async (e, chemin) => { if (sur(e)) arreterConversion(chemin); });
   ipcMain.handle('nat:dl-show', async (e, p) => { if (sur(e) && estAutorise(p) && fs.existsSync(p)) shell.showItemInFolder(p); });
 }
 
@@ -243,6 +255,84 @@ async function majYtdlpSiVieux(force) {
     if (!force && Date.now() - fs.statSync(cheminYtdlp()).mtimeMs < 7 * 864e5) return;
     ytdlpMisAJour = true; await installerYtdlp();
   } catch (e) { /* on garde la version présente */ }
+}
+
+// ---------- Conversion pour la lecture (formats que le navigateur ne lit pas : AVI, WMV, FLV, MPG, HEVC, AC3, DTS…) ----------
+const cheminFfprobe = () => path.join(dossierOutils(), 'ffprobe.exe');
+const ffmpegPret = () => fs.existsSync(cheminFfmpeg()) && fs.existsSync(cheminFfprobe());
+const dossierConv = () => path.join(app.getPath('userData'), 'conversions');
+let installationFf = null;
+function preparerFfmpegSeul(emettre) {
+  if (ffmpegPret()) return Promise.resolve();
+  if (!choixDl().ffmpegZip) return Promise.reject(new Error('Conversion automatique indisponible sur ce système.'));
+  if (!installationFf) {
+    installationFf = (async () => {
+      emettre({ etat: 'outils', pct: 0 });
+      await installerFfmpeg((r, t) => t && emettre({ etat: 'outils', pct: Math.round(r / t * 92) }), () => emettre({ etat: 'outils', pct: 95 }));
+    })().finally(() => { installationFf = null; });
+  }
+  return installationFf;
+}
+const conversions = new Map(); // chemin -> { enfant, annule }
+function arreterConversion(chemin) {
+  const c = conversions.get(chemin); if (!c) return;
+  c.annule = true;
+  if (c.enfant && c.enfant.pid) { if (process.platform === 'win32') execFile('taskkill', ['/pid', String(c.enfant.pid), '/T', '/F'], () => {}); else c.enfant.kill(); }
+}
+const sonder = (fichier) => new Promise((resolve, reject) => {
+  execFile(cheminFfprobe(), ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', fichier], { windowsHide: true, maxBuffer: 32 * 1024 * 1024, timeout: 60000 }, (err, out) => {
+    if (err) return reject(err);
+    try { resolve(JSON.parse(out)); } catch (e) { reject(e); }
+  });
+});
+async function elaguerConversions(garder) {
+  try {
+    const dos = dossierConv(), fichiers = fs.readdirSync(dos).map((n) => { const p = path.join(dos, n), st = fs.statSync(p); return { p, n, t: st.mtimeMs, z: st.size }; });
+    for (const f of fichiers) if (/\.partial\./.test(f.n) && !conversions.size) supprimerSilencieux(f.p);
+    let total = fichiers.filter((f) => !/\.partial\./.test(f.n)).reduce((a, f) => a + f.z, 0);
+    for (const f of fichiers.filter((x) => !/\.partial\./.test(x.n) && x.p !== garder).sort((a, b) => a.t - b.t)) { if (total <= 8 * 1024 ** 3) break; supprimerSilencieux(f.p); total -= f.z; }
+  } catch (e) {}
+}
+async function convertirPourLecture(chemin, type, force, emettre) {
+  if (conversions.has(chemin)) return;
+  conversions.set(chemin, { enfant: null, annule: false });
+  try {
+    const st = fs.statSync(chemin), ext = path.extname(chemin).slice(1).toLowerCase();
+    const sortieExt = type === 'audio' ? 'm4a' : 'mp4';
+    const cle = crypto.createHash('sha1').update(['v1', chemin.toLowerCase(), st.size, Math.floor(st.mtimeMs), sortieExt].join('|')).digest('hex');
+    fs.mkdirSync(dossierConv(), { recursive: true });
+    const final = path.join(dossierConv(), cle + '.' + sortieExt);
+    if (fs.existsSync(final)) { try { fs.utimesSync(final, new Date(), new Date()); } catch (e) {} emettre({ etat: 'fin', chemin: final, cache: true }); return; }
+    await preparerFfmpegSeul(emettre);
+    if (conversions.get(chemin).annule) return emettre({ etat: 'annule' });
+    emettre({ etat: 'analyse' });
+    const plan = planConversion(await sonder(chemin), ext, type);
+    if (!force && plan.natif) return emettre({ etat: 'inutile' });
+    if (plan.sortie === 'mp4' ? !plan.v : !plan.a) throw new Error('aucune piste lisible dans ce fichier');
+    const partiel = path.join(dossierConv(), cle + '.partial.' + sortieExt);
+    supprimerSilencieux(partiel);
+    emettre({ etat: 'conversion', pct: 0, mode: plan.vOk && (plan.aOk || !plan.a) ? 'remux' : 'transcodage' });
+    await new Promise((resolve, reject) => {
+      const enfant = spawn(cheminFfmpeg(), argsConversion(plan, chemin, partiel), { windowsHide: true });
+      conversions.get(chemin).enfant = enfant;
+      let tampon = '', derniere = 0, journal = '';
+      enfant.stdout.on('data', (d) => {
+        tampon += d.toString(); const lignes = tampon.split(/\r?\n/); tampon = lignes.pop();
+        for (const l of lignes) {
+          const m = /^out_time_(?:us|ms)=(\d+)/.exec(l);
+          if (m && plan.duree && Date.now() - derniere > 400) { derniere = Date.now(); emettre({ etat: 'conversion', pct: Math.min(99, Math.round(parseInt(m[1], 10) / 1e6 / plan.duree * 100)) }); }
+        }
+      });
+      enfant.stderr.on('data', (d) => { journal = (journal + d.toString()).slice(-2000); });
+      enfant.on('error', reject);
+      enfant.on('close', (code) => (code === 0 ? resolve() : reject(new Error(conversions.get(chemin).annule ? 'annulé' : (journal.split(/\r?\n/).filter((x) => /error|invalid|not supported|could not|unsupported/i.test(x)).pop() || 'ffmpeg code ' + code)))));
+    });
+    fs.renameSync(partiel, final);
+    elaguerConversions(final);
+    emettre({ etat: 'fin', chemin: final });
+  } catch (err) {
+    emettre(conversions.get(chemin) && conversions.get(chemin).annule ? { etat: 'annule' } : { etat: 'erreur', texte: String((err && err.message) || err).slice(0, 300) });
+  } finally { conversions.delete(chemin); }
 }
 
 const jobs = new Map(); // identifiant -> { enfant, annule }
@@ -425,5 +515,5 @@ app.whenReady().then(() => {
   protocol.registerStreamProtocol('lecteurfile', servirFichier);
   configurerPermissions(); configurerPont(); creerFenetre();
 });
-app.on('before-quit', () => { for (const j of [...jobs.keys()]) arreter(j); });
+app.on('before-quit', () => { for (const j of [...jobs.keys()]) arreter(j); for (const c of [...conversions.keys()]) arreterConversion(c); });
 app.on('window-all-closed', () => app.quit());

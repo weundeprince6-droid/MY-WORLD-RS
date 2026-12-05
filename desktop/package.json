@@ -21,6 +21,7 @@
       "main.js",
       "preload.js",
       "telechargement.js",
+      "conversion.js",
       "television.html",
       "icon.png",
       "package.json"

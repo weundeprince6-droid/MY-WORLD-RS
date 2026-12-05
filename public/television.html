@@ -2691,6 +2691,7 @@ for (const m of [audio, video]) {
     $('nowPlaying').textContent = base + ' — analyse du fichier…';
     osd('Format non lisible');
     if (it && it.type === 'video' && !it.converti && !it.convEchec) convertirEtLire(it, base);
+    else if (it && it.type === 'audio' && window.mwrsConversion && cheminNatif(it) && !it.converti && !it.convEchec) convertirNatif(it, base, cheminNatif(it));
     else if (it && it.type === 'video') diagnostiquerVideo(it).then((d) => { if (items[current] === it) $('nowPlaying').textContent = base + ' — ' + d; });
     else $('nowPlaying').textContent = base + ' — fichier audio illisible ou corrompu.';
   });
@@ -2716,7 +2717,61 @@ function chargerFFmpeg() {
   })().catch((e) => { ffmpegPret = null; throw e; });
   return ffmpegPret;
 }
+// Application Windows : conversion par ffmpeg (AVI, WMV, FLV, MPG, HEVC, AC3, DTS…), résultat gardé en cache pour les lectures suivantes
+window.mwTest = { items: () => items, play: (i) => play(i) }; // points d'entrée pour les tests
+const cheminNatif = (it) => (it && it.handle && it.handle.__nat && it.handle.path) || (it && it.file && it.file._n && it.file._n.chemin) || '';
+function convertirNatif(it, base, chemin, o) {
+  o = o || {};
+  const M = window.mwrsConversion, media = it.type === 'audio' ? audio : video;
+  const info = (t) => { if (items[current] === it && !o.discret) $('nowPlaying').textContent = base + ' — ' + t; else if (items[current] === it && t) osd(t); };
+  return new Promise(async (resolve) => {
+    const fin = (ok) => { try { off && off(); } catch (e) {} resolve(ok); };
+    let off = null, demande = false;
+    const etat = await M.info().catch(() => null);
+    if (etat && etat.indisponible) { it.convEchec = true; info(etat.indisponible); return fin(false); }
+    if (etat && !etat.pret && !o.deja) {
+      const ok = window.confirm('Ce fichier utilise un format que le lecteur ne sait pas lire directement (' + (extOf(it.name) || 'vidéo').toUpperCase() + ').\n\nPour le lire comme VLC, le lecteur doit télécharger une seule fois son moteur de conversion (environ 130 Mo). Ensuite, tous les formats (AVI, MKV, WMV, FLV, MPG, HEVC, AC3, DTS…) seront lus, et chaque fichier converti est gardé pour être relu instantanément.\n\nTélécharger maintenant ?');
+      if (!ok) { it.convEchec = true; const d = await diagnostiquerVideo(it); info('conversion refusée par vous. ' + d); return fin(false); }
+    }
+    off = M.ecouter((m) => {
+      if (m.cle !== chemin) return;
+      if (m.etat === 'outils') info('téléchargement du moteur de conversion… ' + m.pct + ' %');
+      else if (m.etat === 'analyse') info('analyse du fichier…');
+      else if (m.etat === 'conversion') info((m.mode === 'remux' ? 'préparation du fichier' : 'conversion de la vidéo et du son') + '… ' + (m.pct || 0) + ' %');
+      else if (m.etat === 'inutile') { it.convVerifie = true; fin(false); }
+      else if (m.etat === 'annule') fin(false);
+      else if (m.etat === 'erreur') { it.convEchec = true; diagnostiquerVideo(it).then((d) => { if (items[current] === it) $('nowPlaying').textContent = base + ' — conversion impossible (' + m.texte + '). ' + d; }); fin(false); }
+      else if (m.etat === 'fin') {
+        it.converti = true; it.error = false; it.convChemin = m.chemin;
+        if (items[current] === it) {
+          const reprise = o.discret && !media.paused ? media.currentTime : (prog[it.key] && !prog[it.key].done && prog[it.key].t > 5 ? prog[it.key].t : 0);
+          releaseUrl(); curUrl = M.url(m.chemin); media.src = curUrl; media.defaultPlaybackRate = media.playbackRate = speed;
+          if (reprise) media.addEventListener('loadedmetadata', () => { try { media.currentTime = reprise; } catch (e) {} }, { once: true });
+          $('nowPlaying').textContent = it.name; document.title = it.name + ' — Lecteur Pro';
+          media.play().catch(() => {}); renderList(); updatePlayBtn();
+          if (m.cache === false || !m.cache) osd('Fichier converti pour la lecture');
+        }
+        fin(true);
+      }
+    });
+    M.lancer(chemin, it.type === 'audio' ? 'audio' : 'video', !o.discret).catch(() => { it.convEchec = true; fin(false); });
+  });
+}
+// Lecture sans son ou image noire (codec non pris en charge mais aucune erreur) : l'application le détecte et convertit
+video.addEventListener('playing', () => {
+  const it = items[current];
+  if (!it || it.type !== 'video' || !window.mwrsConversion || it.converti || it.convVerifie || it.convEchec) return;
+  const chemin = cheminNatif(it); if (!chemin) return;
+  setTimeout(() => {
+    if (items[current] !== it || video.paused || video.currentTime < 1.2 || it.converti || it.convVerifie) return;
+    const sansSon = video.webkitAudioDecodedByteCount === 0 && !video.muted, sansImage = video.webkitVideoDecodedByteCount === 0;
+    it.convVerifie = true;
+    if (sansSon || sansImage || /^(avi|wmv|flv|mpg|mpeg|vob|rm|rmvb|asf|divx|3gp|3g2|ts|m2ts|mts)$/.test(extOf(it.name))) convertirNatif(it, '', chemin, { discret: true });
+  }, 2500);
+});
 async function convertirEtLire(it, base) {
+  const cheminNat = cheminNatif(it);
+  if (cheminNat && window.mwrsConversion) return convertirNatif(it, base, cheminNat);
   const info = (t) => { if (items[current] === it) $('nowPlaying').textContent = base + ' — ' + t; };
   try {
     const file = await ensureFile(it);

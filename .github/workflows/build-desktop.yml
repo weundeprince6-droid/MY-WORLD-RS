@@ -10,6 +10,7 @@ on:
       - "desktop/main.js"
       - "desktop/preload.js"
       - "desktop/telechargement.js"
+      - "desktop/conversion.js"
       - "desktop/package.json"
       - ".github/workflows/build-desktop.yml"
 
