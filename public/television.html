@@ -3148,6 +3148,41 @@ $('tabs').onclick = (e) => {
 };
 const readerHomeBtn = $('readerHomeBtn'), readerApp = $('app');
 if (readerHomeBtn) readerHomeBtn.addEventListener('click', () => readerApp.classList.add('reader-home'));
+// ── Retour partout : bouton « ← Retour », Échap, Alt+← , bouton souris « précédent » et touche retour d'Android ──
+const NAV_VUES = ['tvGallery', 'matchsPane', 'goalsPane', 'fifaPane', 'webReaderPane', 'radioPane', 'spotifyPane', 'tvDrivePane', 'mesFilmsPane', 'youtubePane'];
+const navVisible = (id) => { const e = $(id); return !!e && !e.hidden && e.getClientRects().length > 0; };
+const navOuvert = () => NAV_VUES.some(navVisible) || (!readerApp.classList.contains('reader-home') && document.body.classList.contains('tv-fullscreen'));
+function navAccueil() {
+  for (const f of ['tvHide', 'tvDriveHide', 'youtubeHide', 'matchsHide', 'fifaHide', 'goalsHide', 'radioHide', 'spotifyHide', 'cacherOngletMesFilms']) { try { if (typeof window[f] === 'function') window[f](); else if (typeof globalThis[f] === 'function') globalThis[f](); } catch (e) {} }
+  for (const f of [typeof tvHide === 'function' && tvHide, typeof tvDriveHide === 'function' && tvDriveHide, typeof youtubeHide === 'function' && youtubeHide, typeof matchsHide === 'function' && matchsHide, typeof fifaHide === 'function' && fifaHide, typeof goalsHide === 'function' && goalsHide, typeof radioHide === 'function' && radioHide, typeof spotifyHide === 'function' && spotifyHide]) { try { if (f) f(); } catch (e) {} }
+  ['tvGallery', 'webReaderPane', 'tvDrivePane', 'mesFilmsPane', 'youtubePane', 'goalsPane', 'fifaPane', 'matchsPane', 'radioPane', 'spotifyPane'].forEach(id => { const e = $(id); if (e) e.hidden = true; });
+  const pl = $('playlist'); if (pl) pl.hidden = false;
+  document.body.classList.remove('tv-fullscreen'); readerApp.classList.remove('panel-open'); readerApp.classList.add('reader-home');
+  document.querySelectorAll('#tabs button.active').forEach(b => b.classList.remove('active'));
+}
+function lecteurRetour() {
+  if (readerApp.classList.contains('panel-open')) { readerApp.classList.remove('panel-open'); return; }
+  const g = $('tvGallery');
+  if (g && !g.hidden) { const c = $('tvGalClose'); if (c && !c.hidden) { g.hidden = true; return; } navAccueil(); return; }
+  const mp = $('matchsPane');
+  if (mp && !mp.hidden && /vue-(lecteur|site)/.test(mp.className)) { $('matchsBack')?.click(); return; }
+  const yt = $('ytRetour'); if (yt && !yt.hidden && yt.getClientRects().length) { yt.click(); return; }
+  navAccueil();
+}
+{ const b = document.createElement('button'); b.id = 'navRetour'; b.type = 'button'; b.hidden = true; b.textContent = '← Retour'; b.title = 'Revenir en arrière (Échap)';
+  b.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:9998;padding:10px 16px;border-radius:999px;border:1px solid var(--border);background:rgba(8,18,29,.88);color:#fff;font:700 14px/1 inherit;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,.35)';
+  document.body.appendChild(b); b.addEventListener('click', lecteurRetour);
+  let etait = false;
+  const maj = () => { const o = navOuvert(); b.hidden = !o; if (o && !etait) { try { history.pushState({ lp: 1 }, ''); } catch (e) {} } etait = o; };
+  setInterval(maj, 300); document.addEventListener('click', () => setTimeout(maj, 60), true);
+  window.addEventListener('popstate', () => { if (navOuvert()) { lecteurRetour(); setTimeout(maj, 60); } });
+  window.addEventListener('keydown', (e) => {
+    const t = e.target, saisie = t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && e.key !== 'Escape';
+    if (!navOuvert() || saisie || document.fullscreenElement) return;
+    if (e.key === 'Escape' || (e.altKey && e.key === 'ArrowLeft')) { e.preventDefault(); e.stopImmediatePropagation(); lecteurRetour(); }
+  }, true);
+  window.addEventListener('mouseup', (e) => { if (e.button === 3 && navOuvert()) { e.preventDefault(); lecteurRetour(); } });
+}
 const menuToggle = $('menuToggle'), navTabs = $('tabs');
 if (navTabs) navTabs.addEventListener('click', (e) => {
   if (e.target.closest('button')) readerApp.classList.remove('reader-home');
