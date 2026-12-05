@@ -1581,6 +1581,18 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
 .mf-corps small{font-size:11.5px;color:#9fb0c6}
 .mf-bar{display:block;height:3px;border-radius:3px;background:#22324a;margin-top:3px}
 .mf-bar i{display:block;height:100%;border-radius:3px;background:#f5bd43}
+/* Mes films et séries : barre d'outils compacte (le titre, le nombre de vidéos et deux icônes) */
+#mesFilmsPane{padding:6px 14px 14px!important}
+#mesFilmsPane>div:first-child{flex-wrap:nowrap!important;gap:8px!important;padding:2px 0 8px!important;margin:0 0 4px!important;background:transparent!important;border:0!important;border-bottom:1px solid #1d2838!important;border-radius:0!important}
+#mesFilmsPane>div:first-child strong{display:flex;align-items:center;gap:8px;font-size:13px!important;color:#e8edf6!important;white-space:nowrap}
+#mesFilmsPane>div:first-child strong{min-width:0}
+#mesFilmsPane .mf-ttl{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#mesFilmsCount{flex:none;font-style:normal;font-size:11px;font-weight:700;color:#f5bd43;background:rgba(245,189,67,.12);border-radius:999px;padding:2px 8px}
+#mesFilmsCount:empty{display:none}
+#mesFilmsPane>div:first-child button{flex:none;width:34px;height:34px;padding:0!important;display:grid;place-items:center;border-radius:10px!important;background:#131d2b!important;border:1px solid #354258!important;font-size:15px}
+#mesFilmsPane>div:first-child button:hover{border-color:#f5bd43!important}
+#mesFilmsStatus{margin:0 0 6px!important;padding:8px 10px!important;font-size:11.5px!important;border-radius:9px!important}
+#mesFilmsStatus.ok{display:none!important}
 </style>
 
 
@@ -1628,9 +1640,9 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
     <ul id="playlist"></ul>
     <section id="mesFilmsPane" hidden style="flex:1;min-height:0;overflow:auto;padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-        <strong style="flex:1">🎬 Mes films et séries</strong>
-        <button id="mesFilmsChoisir" type="button">📁 Choisir le dossier</button>
-        <button id="mesFilmsActualiser" type="button">↻ Synchroniser</button>
+        <strong style="flex:1;min-width:0"><span class="mf-ttl">Films et séries</span> <em id="mesFilmsCount"></em></strong>
+        <button id="mesFilmsChoisir" type="button" title="Choisir le dossier de vos films et séries" aria-label="Choisir le dossier"><span>📁</span></button>
+        <button id="mesFilmsActualiser" type="button" title="Synchroniser : chercher les nouvelles vidéos" aria-label="Synchroniser"><span>↻</span></button>
       </div>
       <p id="mesFilmsStatus" style="font-size:12px;color:var(--muted)">Choisissez le dossier qui contient vos films et séries.</p>
       <div id="mesFilmsList"></div>
@@ -3882,6 +3894,8 @@ function renderResume() {
  }
  function cacherOngletMesFilms() { mesFilmsPane.hidden = true; $('playlist').hidden = false; }
  mesFilmsTab?.addEventListener('click', afficherOngletMesFilms);
+ // Le message « N vidéo(s) … synchronisée » devient un petit badge ; seuls les messages à lire restent affichés.
+ new MutationObserver(() => { const t = mesFilmsStatus.textContent || '', m = t.match(/^(\d+) vidéo/); mesFilmsStatus.classList.toggle('ok', !!m || /^Recherche des nouvelles/.test(t)); const c = $('mesFilmsCount'); if (c && m) { c.textContent = m[1]; c.title = m[1] + (+m[1] > 1 ? ' vidéos' : ' vidéo') + ' — bibliothèque synchronisée'; } }).observe(mesFilmsStatus, { childList: true, characterData: true, subtree: true });
  window.mwMesFilms = (l) => { mesFilmsItems = l; afficherMesFilms(); }; // point d'entrée pour les tests
  $('mesFilmsChoisir')?.addEventListener('click', choisirDossierMesFilms);
  $('mesFilmsActualiser')?.addEventListener('click', () => synchroniserMesFilms(true));
