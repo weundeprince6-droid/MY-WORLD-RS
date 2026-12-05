@@ -2772,6 +2772,11 @@ video.addEventListener('playing', () => {
 async function convertirEtLire(it, base) {
   const cheminNat = cheminNatif(it);
   if (cheminNat && window.mwrsConversion) return convertirNatif(it, base, cheminNat);
+  if (window.mwrsTelechargement && !window.mwrsConversion) { // application Windows ancienne : le nouveau moteur de lecture n'y est pas
+    it.convEchec = true;
+    $('nowPlaying').textContent = base + ' — pour lire ce format, installez la dernière version de Lecteur Pro pour Windows (GitHub › Releases › Lecteur-Pro-Installation-x64.exe), puis relancez.';
+    return;
+  }
   const info = (t) => { if (items[current] === it) $('nowPlaying').textContent = base + ' — ' + t; };
   try {
     const file = await ensureFile(it);
