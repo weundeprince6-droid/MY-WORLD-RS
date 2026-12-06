@@ -5317,11 +5317,12 @@ function renderResume() {
  async function alertePoll() {
    if (!aboLire()) { alerteDonnees = []; alerteBase = null; bandeRendre(); return; }
    try {
-     let liste = null; try { const jf = await matchsFetch('football'); if (Array.isArray(jf.matches) && jf.matches.length) liste = jf.matches; } catch (e) { if (e.login) throw e; }
-     if (!liste) { const j = await matchsFetch('matches?day=today'); liste = Array.isArray(j.matches) ? j.matches : []; }
-     alerteDonnees = liste.filter(m => m && m.home && m.away);
+     // La bande ne charge que le programme du jour, jamais les rencontres des autres dates.
+     const j = await matchsFetch('matches?day=today');
+     const liste = Array.isArray(j.matches) ? j.matches : [];
+     alerteDonnees = liste.filter(m => m && m.home && m.away && (m.status === 'live' || m.status === 'upcoming'));
      alerteAnalyser(alerteDonnees);
-     bandeRendre(); // la bande suit les scores à chaque actualisation (60 s)
+     bandeRendre(); // mise à jour du programme du jour toutes les 60 s
    } catch (e) { if (e.login) { alerteDonnees = []; bandeRendre(); } }
  }
  function alerteDemarrer() { clearInterval(alerteTimer); alertePoll(); alerteTimer = setInterval(alertePoll, 60000); }
