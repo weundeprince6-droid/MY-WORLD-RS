@@ -704,6 +704,24 @@ body:not([data-mode="youtube"]) #ytDlNow{display:none}
 /* TV final — plein écran bord à bord, sans colonne vide ni barre du lecteur classique */
 body.tv-fullscreen #app{display:block!important;width:100vw!important;height:100vh!important;overflow:hidden!important}
 body.tv-fullscreen #sidebar{display:none!important;width:0!important;min-width:0!important}
+/* Mobile (portrait) : bandeau, vidéo 16:9, titre et commandes s'empilent en haut ; la liste prend le reste de l'écran et défile */
+@media(max-width:820px) and (orientation:portrait){
+  body:not(.tv-fullscreen)[data-mode="video"] #app:not(.reader-home),body:not(.tv-fullscreen)[data-mode="audio"] #app:not(.reader-home){grid-template-rows:auto minmax(0,1fr)!important}
+  body:not(.tv-fullscreen)[data-mode="video"] #stage,body:not(.tv-fullscreen)[data-mode="audio"] #stage{grid-template-rows:auto auto auto auto!important}
+  body[data-mode="video"] #mediaHead,body[data-mode="audio"] #mediaHead{grid-row:1!important;padding:6px 10px!important;gap:8px!important}
+  body:not(.tv-fullscreen)[data-mode="video"] #viewer{grid-row:2!important;aspect-ratio:16/9;height:auto!important;max-height:42dvh}
+  body:not(.tv-fullscreen)[data-mode="audio"] #viewer{grid-row:2!important;height:120px!important}
+  body[data-mode="video"] #titleBar,body[data-mode="audio"] #titleBar{grid-row:3!important}
+  body[data-mode="video"] #controls,body[data-mode="audio"] #controls{grid-row:4!important}
+  body:not(.tv-fullscreen)[data-mode="video"] #sidebar,body:not(.tv-fullscreen)[data-mode="audio"] #sidebar{grid-row:2!important;overflow:auto!important}
+  #mediaHead .mh-titre{display:none!important}
+  #btnRow{flex-wrap:wrap!important;justify-content:center!important;overflow:visible!important;row-gap:6px!important}
+  #btnRow .group{flex-wrap:wrap;justify-content:center}
+  #volume{display:none!important}
+  body[data-mode] #btnPrev::after,body[data-mode] #btnNext::before{content:none!important}
+  #mediaHead .mh-logo{width:28px!important;height:28px!important}
+  #mediaHead button{padding:7px 12px!important}
+}
 body.tv-fullscreen #stage{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important}
 body.tv-fullscreen #viewer{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#05080d!important}
 body.tv-fullscreen #titleBar,body.tv-fullscreen #controls{display:none!important}
