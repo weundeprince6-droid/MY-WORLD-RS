@@ -102,6 +102,19 @@ function configurerPont() {
     if (!sur(e) || typeof p !== 'string') return null;
     try { const st = fs.statSync(p); autoriser(p); return { isDir: st.isDirectory(), size: st.size, mtimeMs: st.mtimeMs }; } catch (err) { return null; }
   });
+  // Mémoire partagée entre la version en ligne et la copie hors ligne : ce sont deux « origines » web, donc deux stockages séparés.
+  // Sans cela, hors connexion, la copie intégrée ne verrait ni la bibliothèque, ni les dossiers, ni les réglages, ni l'abonnement.
+  const fichierStock = () => path.join(app.getPath('userData'), 'stockage-partage.json');
+  let stock = { ls: {}, idb: {} }, stockTimer = null;
+  try { const j = JSON.parse(fs.readFileSync(fichierStock(), 'utf8')); if (j && typeof j === 'object') stock = { ls: j.ls || {}, idb: j.idb || {} }; } catch (e) {}
+  const ecrireStock = () => {
+    clearTimeout(stockTimer);
+    stockTimer = setTimeout(() => { try { const f = fichierStock(); fs.writeFileSync(f + '.tmp', JSON.stringify(stock)); fs.renameSync(f + '.tmp', f); } catch (e) {} }, 300);
+  };
+  app.on('before-quit', () => { try { const f = fichierStock(); fs.writeFileSync(f + '.tmp', JSON.stringify(stock)); fs.renameSync(f + '.tmp', f); } catch (e) {} });
+  ipcMain.on('nat:kv-tout', (e) => { e.returnValue = stock; });
+  ipcMain.on('nat:kv-ls', (e, k, v) => { if (typeof k !== 'string') return; if (v == null) delete stock.ls[k]; else stock.ls[k] = String(v); ecrireStock(); });
+  ipcMain.on('nat:kv-idb', (e, k, v) => { if (typeof k !== 'string') return; if (v === undefined) delete stock.idb[k]; else stock.idb[k] = v; ecrireStock(); });
   ipcMain.handle('nat:stat', async (e, p) => {
     if (!sur(e) || !estAutorise(p)) return null;
     try { const st = fs.statSync(p); return { isDir: st.isDirectory(), size: st.size, mtimeMs: st.mtimeMs }; } catch (err) { return null; }
@@ -541,6 +554,11 @@ function creerFenetre() {
   fenetre.webContents.on('did-fail-load', (e, code, desc, url, principal) => {
     if (principal && !repli && /^https?:/i.test(url) && code !== -3) { repli = true; fenetre.loadFile(COPIE_LOCALE); }
   });
+
+  // Connexion très lente ou coupée sans erreur franche : au bout de 20 s sans page, on ouvre la copie intégrée (le stockage est partagé, rien ne manque)
+  let pret = false;
+  fenetre.webContents.once('dom-ready', () => { pret = true; });
+  setTimeout(() => { if (!pret && !repli && fenetre && !fenetre.isDestroyed()) { repli = true; fenetre.loadFile(COPIE_LOCALE); } }, 20000);
 
   // À chaque lancement, vider le cache Chromium puis charger la version web actuelle.
   // Le paramètre de version évite de réutiliser une ancienne page conservée par Windows.

@@ -2234,9 +2234,13 @@ const openDB = () => dbP || (dbP = new Promise((res, rej) => {
   r.onsuccess = () => res(r.result);
   r.onerror = () => rej(r.error);
 }));
+// Application Windows : ces clés sont aussi gardées dans un fichier partagé, lu identiquement en ligne et hors ligne
+const PARTAGE_DB = ['library', 'mesFilmsFolder'];
 const DB = {
-  async get(k) { try { const db = await openDB(); return await new Promise((res) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(window.__reviveNat ? window.__reviveNat(q.result) : q.result); q.onerror = () => res(undefined); }); } catch (e) { return undefined; } },
-  async set(k, v) { try { const db = await openDB(); return await new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); }); } catch (e) { return false; } }
+  async _get(k) { try { const db = await openDB(); return await new Promise((res) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(window.__reviveNat ? window.__reviveNat(q.result) : q.result); q.onerror = () => res(undefined); }); } catch (e) { return undefined; } },
+  async _set(k, v) { try { const db = await openDB(); return await new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); }); } catch (e) { return false; } },
+  async get(k) { if (PARTAGE_DB.includes(k) && window.mwrsStockage) { const v = window.mwrsStockage.lire(k); if (v !== undefined) return window.__reviveNat ? window.__reviveNat(v) : v; } const r = await DB._get(k); if (r !== undefined && PARTAGE_DB.includes(k) && window.mwrsStockage) window.mwrsStockage.ecrire(k, r); return r; },
+  async set(k, v) { if (PARTAGE_DB.includes(k) && window.mwrsStockage) window.mwrsStockage.ecrire(k, v); return DB._set(k, v); },
 };
 
 // ================= État =================
@@ -2766,7 +2770,7 @@ function chargerFFmpeg() {
   return ffmpegPret;
 }
 // Application Windows : conversion par ffmpeg (AVI, WMV, FLV, MPG, HEVC, AC3, DTS…), résultat gardé en cache pour les lectures suivantes
-window.mwTest = { items: () => items, play: (i) => play(i) }; // points d'entrée pour les tests
+window.mwTest = { items: () => items, play: (i) => play(i), db: DB }; // points d'entrée pour les tests
 const cheminNatif = (it) => (it && it.handle && it.handle.__nat && it.handle.path) || (it && it.file && it.file._n && it.file._n.chemin) || '';
 // Fenêtre de suivi : installation du moteur de conversion, analyse et conversion (avec progression, vitesse, annulation)
 const convPanel = (() => {
