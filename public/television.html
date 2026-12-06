@@ -2722,13 +2722,23 @@ for (const m of [audio, video]) {
 // MPEG-2, VP9, etc. que certains navigateurs/ordinateurs ne savent pas décoder.
 let ffmpegPret = null;
 const convertis = new Map(); // clé du fichier -> Blob MP4 déjà converti
+const moteurEnCache = async () => { try { return !!(await (await caches.open('mwrs_ffmpeg_v1')).match('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm')); } catch (e) { return false; } };
+const donneesMobiles = () => { try { const c = navigator.connection; return !!(c && (c.type === 'cellular' || c.saveData)); } catch (e) { return false; } };
 function chargerFFmpeg() {
   if (ffmpegPret) return ffmpegPret;
   const BASE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/';
   const CORE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/';
-  const blobUrl = async (u, type) => { const r = await fetch(u); if (!r.ok) throw new Error('téléchargement ' + r.status); return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type })); };
+  // Cache permanent (Cache Storage) : chaque fichier du moteur n'est téléchargé qu'UNE seule fois, puis relu depuis l'appareil sans connexion
+  const obtenir = async (u) => {
+    let cache = null;
+    try { cache = await caches.open('mwrs_ffmpeg_v1'); const h = await cache.match(u); if (h) return h; } catch (e) { cache = null; }
+    const r = await fetch(u); if (!r.ok) throw new Error('téléchargement ' + r.status);
+    try { if (cache) await cache.put(u, r.clone()); } catch (e) {}
+    return r;
+  };
+  const blobUrl = async (u, type) => { const r = await obtenir(u); return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type })); };
   ffmpegPret = (async () => {
-    const src = await (await fetch(BASE + 'ffmpeg.js')).text();
+    const src = await (await obtenir(BASE + 'ffmpeg.js')).text();
     const chunk = (src.match(/(\d+)\.ffmpeg\.js/) || [])[0] || '814.ffmpeg.js';
     await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); s.onload = ok; s.onerror = () => ko(new Error('script ffmpeg')); document.head.appendChild(s); });
     const ff = new window.FFmpegWASM.FFmpeg();
@@ -2786,7 +2796,7 @@ function convertirNatif(it, base, chemin, o) {
     if (etat && etat.indisponible) { it.convEchec = true; if (!o.discret) convPanel.show({ titre, erreur: true, texte: etat.indisponible, btns: [{ label: 'Fermer', fn: () => convPanel.hide() }] }); return fin(false); }
     if (etat && !etat.pret && !o.deja) {
       if (o.discret) { it.convVerifie = true; return fin(false); } // détection silencieuse : on ne dérange pas, on proposera à la prochaine erreur
-      const ok = await new Promise((r) => convPanel.show({ titre, texte: 'Ce fichier utilise un format que le lecteur ne sait pas lire directement. Pour le lire comme VLC (AVI, MKV, WMV, FLV, MPG, HEVC, AC3, DTS…), le lecteur doit installer une seule fois son moteur de conversion : environ 130 Mo à télécharger. Chaque fichier converti est ensuite gardé pour être relu instantanément.', btns: [
+      const ok = await new Promise((r) => convPanel.show({ titre, texte: 'Ce fichier utilise un format que le lecteur ne sait pas lire directement. Pour le lire comme VLC (AVI, MKV, WMV, FLV, MPG, HEVC, AC3, DTS…), le lecteur doit installer une seule fois son moteur de conversion : environ 130 Mo à télécharger' + (donneesMobiles() ? ' (attention : vous êtes sur données mobiles)' : '') + ', une seule fois : il reste ensuite sur l\'ordinateur et ne consomme plus de connexion, et un téléchargement interrompu reprend où il s\'était arrêté. Chaque fichier converti est ensuite gardé pour être relu instantanément.', btns: [
         { label: '⬇ Installer maintenant', primaire: true, fn: () => r(true) }, { label: 'Plus tard', fn: () => r(false) }] }));
       if (!ok) { it.convEchec = true; convPanel.hide(); const d = await diagnostiquerVideo(it); info('installation reportée. ' + d); return fin(false); }
     }
@@ -2857,12 +2867,12 @@ async function convertirEtLire(it, base) {
     if (file.size > 1.8 * 1024 * 1024 * 1024) throw new Error('fichier trop gros pour une conversion en mémoire (> 1,8 Go)');
     let blob = convertis.get(it.key);
     if (!blob) {
-      if (!ffmpegPret) {
+      if (!ffmpegPret && !(await moteurEnCache())) {
         info('conversion en attente de votre accord…');
-        const ok = window.confirm('Ce fichier ne peut pas être lu tel quel (son ou format non pris en charge).\n\nPour le lire, le lecteur doit télécharger un convertisseur d\'environ 30 Mo depuis internet (données mobiles consommées), puis convertir le son sur votre appareil.\n\nTélécharger et convertir maintenant ?');
+        const ok = window.confirm('Ce fichier ne peut pas être lu tel quel (son ou format non pris en charge).\n\nPour le lire, le lecteur doit télécharger un convertisseur d\'environ 30 Mo depuis internet' + (donneesMobiles() ? ' — ATTENTION : vous êtes sur données mobiles' : '') + ', UNE SEULE FOIS : il est ensuite gardé sur l\'appareil et ne consommera plus rien.\n\nTélécharger et convertir maintenant ?');
         if (!ok) { it.convEchec = true; const d = await diagnostiquerVideo(it); info('conversion refusée par vous (aucune donnée consommée). ' + d); return; }
       }
-      info('préparation de la conversion (téléchargement du convertisseur, ~30 Mo)…');
+      info((await moteurEnCache()) ? 'préparation de la conversion (moteur déjà sur l\'appareil)…' : 'préparation de la conversion (téléchargement unique du convertisseur, ~30 Mo)…');
       const ff = await chargerFFmpeg();
       const ext = extOf(it.name) || 'mkv';
       const entree = new File([file], 'entree.' + ext);
