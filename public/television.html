@@ -5314,10 +5314,17 @@ function renderResume() {
    }
    alerteBase = base;
  }
+ // La bande ne montre que les matchs du jour : en cours, ou à venir dont le coup d'envoi tombe aujourd'hui (heure locale), jamais ceux de demain
+ function bandeDuJour(m) {
+   if (m.status === 'live') return true;
+   const t = matchsInstant(m.time, 'today'); if (t == null) return true;
+   const d = new Date(t), n = new Date();
+   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+ }
  function bandeRendre() {
    const bar = $('mwTicker'), track = $('mwTickTrack'); if (!bar || !track) return;
    const ok = aboLire() && !bandeMasquee(); document.body.classList.toggle('has-ticker', !!ok && alerteDonnees.some(m => m.status !== 'finished')); 
-   const items = [...alerteDonnees.filter(m => m.status === 'live'), ...alerteDonnees.filter(m => m.status === 'upcoming').sort((a, b) => (matchsInstant(a.time, 'today') ?? 9e15) - (matchsInstant(b.time, 'today') ?? 9e15))];
+   const items = [...alerteDonnees.filter(m => m.status === 'live' && bandeDuJour(m)), ...alerteDonnees.filter(m => m.status === 'upcoming' && bandeDuJour(m)).sort((a, b) => (matchsInstant(a.time, 'today') ?? 9e15) - (matchsInstant(b.time, 'today') ?? 9e15))];
    if (!ok || !items.length) { bar.hidden = true; document.body.classList.remove('has-ticker'); return; }
    bar.hidden = false; track.replaceChildren();
    const un = () => { const f = document.createDocumentFragment(); for (const m of items) { const it = matchsEl('span', 'tk-item', ''); const l1 = logoEq(m.homeLogo, 22, m.home), l2 = logoEq(m.awayLogo, 22, m.away); if (m.status === 'live') { it.append(matchsEl('span', 'tk-live', '●'), l1, matchsEl('b', '', (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')), l2); if (m.minute) it.append(matchsEl('small', 'tk-min', m.minute)); } else { it.append(matchsEl('b', '', '⏰ ' + matchsHeureLocale(m.time, 'today')), l1, ' vs ', l2); } if (m.league) it.append('· ' + matchsFr(m.league)); if (m.channel) it.append('· 📺 ' + matchsFr(m.channel)); f.appendChild(it); } return f; };
@@ -5332,7 +5339,7 @@ function renderResume() {
      // La bande ne charge que le programme du jour, jamais les rencontres des autres dates.
      const j = await matchsFetch('matches?day=today');
      const liste = Array.isArray(j.matches) ? j.matches : [];
-     alerteDonnees = liste.filter(m => m && m.home && m.away && (m.status === 'live' || m.status === 'upcoming'));
+     alerteDonnees = liste.filter(m => m && m.home && m.away && (m.status === 'live' || m.status === 'upcoming') && bandeDuJour(m));
      alerteAnalyser(alerteDonnees);
      bandeRendre(); // mise à jour du programme du jour toutes les 60 s
    } catch (e) { if (e.login) { alerteDonnees = []; bandeRendre(); } }
