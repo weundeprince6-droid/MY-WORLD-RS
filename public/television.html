@@ -152,6 +152,8 @@ input[type=search]{width:100%;padding:8px 10px;border-radius:8px;border:1px soli
 #toast{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);background:rgba(20,20,30,.92);color:#fff;padding:8px 14px;border-radius:10px;display:none;align-items:center;gap:12px;z-index:7;font-size:14px;border:1px solid #3a3a4f}
 #syncBar[hidden]{display:none}
 /* Masquer les notifications de synchronisation dans l'interface du lecteur. */
+/* Masquage forcé sur toutes les versions (web, Windows et Android), même si le script réactive la barre. */
+html body #syncBar{display:none!important;visibility:hidden!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important}
 #sidebar > #syncBar{display:none!important}
 #syncBar{margin:8px 10px 0;padding:9px 11px;border:1px solid var(--accent);border-radius:10px;background:var(--panel2);display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px}
 #syncBar.ok{border-color:var(--accent2);color:var(--accent2)}
