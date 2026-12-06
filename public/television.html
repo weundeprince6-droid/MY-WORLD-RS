@@ -3379,7 +3379,7 @@ function navAccueil() {
   document.querySelectorAll('#tabs button.active').forEach(b => b.classList.remove('active'));
 }
 // Vue « lecteur » (fichier chargé, ni accueil ni autre rubrique) : le retour ramène aussi à l'accueil (touche Échap, Alt+←, souris, bouton retour Android)
-const navLecteurOuvert = () => { const it = items[current]; return !readerApp.classList.contains('reader-home') && !!it && (it.type === 'video' || it.type === 'audio') && !navOuvert() && !(document.getElementById('convPanel') && !document.getElementById('convPanel').hidden); };
+const navLecteurOuvert = () => { const it = items[current]; return !readerApp.classList.contains('reader-home') && !(it && it.type === 'image') && filter !== 'image' && !navOuvert() && !(document.getElementById('convPanel') && !document.getElementById('convPanel').hidden); };
 const navPeutRetour = () => navOuvert() || navLecteurOuvert();
 // Un fichier ne doit JAMAIS continuer à jouer derrière l'accueil ou derrière une autre rubrique : on le met en pause et on garde la position
 const pauseLocale = () => { try { const m = activeMedia(); if (m && !m.paused) { m.pause(); saveProg(); } } catch (e) {} };

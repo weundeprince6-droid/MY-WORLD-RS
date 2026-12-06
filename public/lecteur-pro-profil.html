@@ -29,4 +29,13 @@ function paint(){$('avatar').textContent=initials($('displayName').value)}
 $('displayName').addEventListener('input',paint);paint();
 $('profileForm').addEventListener('submit',e=>{e.preventDefault();const d={name:$('displayName').value.trim(),email:$('email').value.trim(),about:$('about').value.trim()};try{localStorage.setItem(key,JSON.stringify(d));$('status').textContent='Profil enregistré sur cet appareil.';paint()}catch(_){$('status').textContent='Impossible d’enregistrer le profil dans ce navigateur.'}});
 })();
-</script></body></html>
+</script><script>
+/* Retour au lecteur : bouton « ← Lecteur », Échap et Alt+← */
+(function(){var home='television.html';function retour(){location.href=home}
+var b=document.createElement('a');b.href=home;b.textContent='\u2190 Lecteur';b.setAttribute('aria-label','Retour au lecteur');
+b.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(8,18,29,.9);color:#fff;font:700 14px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+document.body.appendChild(b);
+addEventListener('keydown',function(e){var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;if(e.key==='Escape'||(e.altKey&&e.key==='ArrowLeft')){e.preventDefault();retour()}});
+})();
+</script>
+</body></html>

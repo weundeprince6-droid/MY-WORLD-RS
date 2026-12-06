@@ -9,4 +9,13 @@ onAuthStateChanged(auth,async u=>{user=u;$("login").classList.toggle("hidden",!!
 $("login").onclick=async()=>{try{await signInWithPopup(auth,provider)}catch(e){status(e.message,true)}};$("logout").onclick=()=>signOut(auth);
 async function check(){try{const x=await api("lecteurProGetEntitlement");status(x.active?"Licence active : "+x.planLabel+(x.expiresAt?" — expiration : "+new Date(x.expiresAt).toLocaleDateString("fr-FR"):" — accès à vie"):"Aucun abonnement Premium actif. Vous utilisez la formule Free.")}catch(e){status(e.message,true)}}
 $("check").onclick=check;$("activate").onclick=async()=>{try{const x=await api("lecteurProActivateLicense",{code:$("code").value});status("Licence activée : "+x.entitlement.planLabel+". Vous pouvez maintenant retrouver votre accès Premium.");$("code").value="";await check()}catch(e){status(e.message,true)}};
-</script></body></html>
+</script><script>
+/* Retour au lecteur : bouton « ← Lecteur », Échap et Alt+← */
+(function(){var home='television.html';function retour(){location.href=home}
+var b=document.createElement('a');b.href=home;b.textContent='\u2190 Lecteur';b.setAttribute('aria-label','Retour au lecteur');
+b.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(8,18,29,.9);color:#fff;font:700 14px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+document.body.appendChild(b);
+addEventListener('keydown',function(e){var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;if(e.key==='Escape'||(e.altKey&&e.key==='ArrowLeft')){e.preventDefault();retour()}});
+})();
+</script>
+</body></html>
