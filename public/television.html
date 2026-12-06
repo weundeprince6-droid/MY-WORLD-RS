@@ -3378,6 +3378,13 @@ function navAccueil() {
   document.body.classList.remove('tv-fullscreen'); readerApp.classList.remove('panel-open'); readerApp.classList.add('reader-home');
   document.querySelectorAll('#tabs button.active').forEach(b => b.classList.remove('active'));
 }
+// Vue « lecteur » (fichier chargé, ni accueil ni autre rubrique) : le retour ramène aussi à l'accueil (touche Échap, Alt+←, souris, bouton retour Android)
+const navLecteurOuvert = () => { const it = items[current]; return !readerApp.classList.contains('reader-home') && !!it && (it.type === 'video' || it.type === 'audio') && !navOuvert() && !(document.getElementById('convPanel') && !document.getElementById('convPanel').hidden); };
+const navPeutRetour = () => navOuvert() || navLecteurOuvert();
+// Un fichier ne doit JAMAIS continuer à jouer derrière l'accueil ou derrière une autre rubrique : on le met en pause et on garde la position
+const pauseLocale = () => { try { const m = activeMedia(); if (m && !m.paused) { m.pause(); saveProg(); } } catch (e) {} };
+new MutationObserver(() => { if (readerApp.classList.contains('reader-home')) pauseLocale(); }).observe(readerApp, { attributes: true, attributeFilter: ['class'] });
+[video, audio].forEach((m) => m.addEventListener('play', () => { if (readerApp.classList.contains('reader-home')) m.pause(); })); // jamais de lecture cachée derrière l'accueil
 function lecteurRetour() {
   if (readerApp.classList.contains('panel-open')) { readerApp.classList.remove('panel-open'); return; }
   const g = $('tvGallery');
@@ -3391,15 +3398,21 @@ function lecteurRetour() {
   b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9998;padding:10px 16px;border-radius:999px;border:1px solid var(--border);background:rgba(8,18,29,.88);color:#fff;font:700 14px/1 inherit;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,.35)';
   document.body.appendChild(b); b.addEventListener('click', lecteurRetour);
   let etait = false;
-  const maj = () => { const o = navOuvert(); b.hidden = !o; if (o && !etait) { try { history.pushState({ lp: 1 }, ''); } catch (e) {} } etait = o; };
+  let autres = false;
+  const maj = () => {
+    const o = navOuvert(), p = o || navLecteurOuvert(); b.hidden = !o;
+    if (p && !etait) { try { history.pushState({ lp: 1 }, ''); } catch (e) {} } etait = p;
+    const ext = o && !['mesFilmsPane', 'tvDrivePane'].some(navVisible); // rubrique extérieure (TV, matchs, radio…) : le fichier local se met en pause
+    if (ext && !autres) pauseLocale(); autres = ext;
+  };
   setInterval(maj, 300); document.addEventListener('click', () => setTimeout(maj, 60), true);
-  window.addEventListener('popstate', () => { if (navOuvert()) { lecteurRetour(); setTimeout(maj, 60); } });
+  window.addEventListener('popstate', () => { if (navPeutRetour()) { lecteurRetour(); setTimeout(maj, 60); } });
   window.addEventListener('keydown', (e) => {
     const t = e.target, saisie = t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && e.key !== 'Escape';
-    if (!navOuvert() || saisie || document.fullscreenElement) return;
+    if (!navPeutRetour() || saisie || document.fullscreenElement) return;
     if (e.key === 'Escape' || (e.altKey && e.key === 'ArrowLeft')) { e.preventDefault(); e.stopImmediatePropagation(); lecteurRetour(); }
   }, true);
-  window.addEventListener('mouseup', (e) => { if (e.button === 3 && navOuvert()) { e.preventDefault(); lecteurRetour(); } });
+  window.addEventListener('mouseup', (e) => { if (e.button === 3 && navPeutRetour()) { e.preventDefault(); lecteurRetour(); } });
 }
 const menuToggle = $('menuToggle'), navTabs = $('tabs');
 if (navTabs) navTabs.addEventListener('click', (e) => {
