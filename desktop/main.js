@@ -185,16 +185,25 @@ function dossierDl() {
 }
 function memoriserDossierDl(d) { try { fs.writeFileSync(fichierReglagesDl(), JSON.stringify({ dossier: d })); } catch (e) {} }
 
-function telechargerFichier(url, dest, surProgres, redirections = 6, registre) {
+// Téléchargement REPRENABLE : si une partie du fichier est déjà sur le disque (téléchargement interrompu), seul le reste est demandé
+function telechargerFichier(url, dest, surProgres, redirections = 6, registre, reprise = false) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': 'LecteurPro' } }, (res) => {
+    let deja = 0;
+    if (reprise) { try { deja = fs.statSync(dest).size; } catch (e) { deja = 0; } }
+    const entetes = { 'User-Agent': 'LecteurPro' };
+    if (deja > 0) entetes.Range = 'bytes=' + deja + '-';
+    const req = https.get(url, { headers: entetes }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirections > 0) {
-        res.resume(); return resolve(telechargerFichier(new URL(res.headers.location, url).toString(), dest, surProgres, redirections - 1, registre));
+        res.resume(); return resolve(telechargerFichier(new URL(res.headers.location, url).toString(), dest, surProgres, redirections - 1, registre, reprise));
       }
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
-      const total = parseInt(res.headers['content-length'], 10) || 0; let recu = 0;
+      if (res.statusCode === 416 && deja > 0) { res.resume(); return resolve(); } // le fichier était déjà complet
+      if (res.statusCode !== 200 && res.statusCode !== 206) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
+      const suite = res.statusCode === 206 && deja > 0; // le serveur accepte la reprise
+      const base = suite ? deja : 0;
+      const total = (parseInt(res.headers['content-length'], 10) || 0) + base; let recu = base;
+      if (surProgres) surProgres(recu, total);
       res.on('data', (c) => { recu += c.length; if (surProgres) surProgres(recu, total); });
-      pipeline(res, fs.createWriteStream(dest)).then(resolve, reject);
+      pipeline(res, fs.createWriteStream(dest, { flags: suite ? 'a' : 'w' })).then(resolve, reject);
     });
     if (registre) registre.req = req;
     req.on('error', reject); req.setTimeout(30000, () => req.destroy(new Error('délai dépassé')));
@@ -228,20 +237,27 @@ async function installerPython(surProgres) {
   } catch (err) { fs.rmSync(dest, { recursive: true, force: true }); throw err; } finally { supprimerSilencieux(tmp); }
 }
 async function installerFfmpeg(surProgres, surExtraction, surVerification, registre) {
-  const nom = choixDl().ffmpegZip, zip = path.join(dossierOutils(), nom + '.tmp');
+  const nom = choixDl().ffmpegZip, zip = path.join(dossierOutils(), nom + '.part');
   fs.mkdirSync(dossierOutils(), { recursive: true });
+  let termine = false;
   try {
+    // un téléchargement interrompu depuis plus de 7 jours est abandonné ; sinon on le reprend là où il s'était arrêté (aucune donnée gaspillée)
+    try { if (Date.now() - fs.statSync(zip).mtimeMs > 7 * 864e5) supprimerSilencieux(zip); } catch (e) {}
     const sommes = TL.lireSommes(await httpGet(SORTIE_FFMPEG + 'checksums.sha256'));
-    await telechargerFichier(SORTIE_FFMPEG + nom, zip, surProgres, 6, registre);
+    await telechargerFichier(SORTIE_FFMPEG + nom, zip, surProgres, 6, registre, true);
     if (surVerification) surVerification();
-    await TL.verifierFichier(zip, sommes, nom);
+    try { await TL.verifierFichier(zip, sommes, nom); } catch (err) { supprimerSilencieux(zip); throw err; } // fichier corrompu : on repart de zéro
     surExtraction();
     for (const exe of ['ffprobe', 'ffmpeg']) { // ffmpeg en dernier : sa présence signale que tout est prêt
       const dest = path.join(dossierOutils(), exe + '.exe');
       await TL.extraireDuZip(zip, new RegExp('/bin/' + exe + '\\.exe$'), dest + '.tmp');
       fs.renameSync(dest + '.tmp', dest);
     }
-  } finally { supprimerSilencieux(zip); supprimerSilencieux(path.join(dossierOutils(), 'ffmpeg.exe.tmp')); supprimerSilencieux(path.join(dossierOutils(), 'ffprobe.exe.tmp')); }
+    termine = true;
+  } finally {
+    if (termine) supprimerSilencieux(zip); // le zip n'est gardé que s'il reste à reprendre
+    supprimerSilencieux(path.join(dossierOutils(), 'ffmpeg.exe.tmp')); supprimerSilencieux(path.join(dossierOutils(), 'ffprobe.exe.tmp'));
+  }
 }
 let installation = null;
 function preparerOutils(emettre) {
