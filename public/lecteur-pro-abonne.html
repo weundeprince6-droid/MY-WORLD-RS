@@ -32,4 +32,13 @@ $("form").onsubmit=async ev=>{ev.preventDefault();msg("");const b=$("go");b.disa
 $("credForm").onsubmit=async ev=>{ev.preventDefault();msg("");$("credOk").classList.add("hidden");const b=$("credGo");b.disabled=true;try{const r=await call("lecteurProSubscriberUpdateCredentials",{currentPassword:$("curPass").value,newUsername:$("newUser").value,newPassword:$("newPass").value},sess.token);save({...sess,username:r.username});$("curPass").value=$("newPass").value="";$("newUser").value="";$("credOk").textContent="✅ Enregistré. Votre identifiant est : "+r.username+(r.passwordChanged?"\nVotre nouveau mot de passe est actif.":"");$("credOk").style.whiteSpace="pre-wrap";$("credOk").classList.remove("hidden");$("who").textContent=sess.name||sess.username}catch(e){msg(e.message)}finally{b.disabled=false}};
 $("logout").onclick=async()=>{try{await call("lecteurProSubscriberLogout",{},sess&&sess.token)}catch(e){}save(null);$("homeBox").classList.add("hidden");$("loginBox").classList.remove("hidden");$("credBox").classList.add("hidden");$("chBox").classList.add("hidden");msg("")};
 $("refresh").onclick=refresh;if(sess)refresh();
-</script></body></html>
+</script><script>
+/* Retour au lecteur : bouton « ← Lecteur », Échap et Alt+← */
+(function(){var home='television.html';function retour(){location.href=home}
+var b=document.createElement('a');b.href=home;b.textContent='\u2190 Lecteur';b.setAttribute('aria-label','Retour au lecteur');
+b.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(8,18,29,.9);color:#fff;font:700 14px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+document.body.appendChild(b);
+addEventListener('keydown',function(e){var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;if(e.key==='Escape'||(e.altKey&&e.key==='ArrowLeft')){e.preventDefault();retour()}});
+})();
+</script>
+</body></html>

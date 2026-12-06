@@ -80,5 +80,14 @@ onAuthStateChanged(auth,async u=>{user=u;$("login").classList.toggle("hidden",!!
 async function orders(){try{const j=await call("lecteurProMyOrders");const box=$("orders");box.innerHTML="";$("mine").classList.toggle("hidden",!j.orders.length);for(const o of j.orders){const d=document.createElement("div");d.className="ord"+(o.status==="rejected"?" bad":"");const t={pending:"En attente de vérification du paiement",approved:"Validée : votre Premium est activé",rejected:"Refusée"+(o.reason?" : "+o.reason:"")+". Vous pouvez recommencer avec la bonne référence."}[o.status]||o.status;const b=document.createElement("b");b.textContent=t;d.append(o.planLabel+" · "+fc(o.amount)+" · "+o.operator.toUpperCase()+" · réf. "+o.reference+" — ",b);box.appendChild(d)}}catch(e){}}
 $("orderForm").onsubmit=async ev=>{ev.preventDefault();const btn=$("send");btn.disabled=true;try{await call("lecteurProCreateOrder",{plan,operator:$("operator").value,senderPhone:$("phone").value,reference:$("reference").value});status("Commande envoyée. Votre Premium sera activé dès que le paiement sera vérifié (en général sous 24 heures). Revenez sur cette page pour voir l'état.");$("reference").value="";await orders()}catch(e){status(e.message,true)}finally{btn.disabled=false}};
 </script>
+<script>
+/* Retour au lecteur : bouton « ← Lecteur », Échap et Alt+← */
+(function(){var home='television.html';function retour(){location.href=home}
+var b=document.createElement('a');b.href=home;b.textContent='\u2190 Lecteur';b.setAttribute('aria-label','Retour au lecteur');
+b.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(8,18,29,.9);color:#fff;font:700 14px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+document.body.appendChild(b);
+addEventListener('keydown',function(e){var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;if(e.key==='Escape'||(e.altKey&&e.key==='ArrowLeft')){e.preventDefault();retour()}});
+})();
+</script>
 </body>
 </html>
