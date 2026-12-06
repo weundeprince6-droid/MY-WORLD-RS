@@ -164,3 +164,25 @@ window.mwrsConversion = {
   url: (chemin) => urlFichier(chemin),
   ecouter: (f) => { ecouteursConv.add(f); return () => ecouteursConv.delete(f); }
 };
+
+// Mémoire partagée avec la copie hors ligne (voir main.js) : réglages, favoris, abonnement… suivent l'utilisateur, en ligne comme hors ligne.
+(function () {
+  const cle = (k) => /^(lp|mwrs|mw[A-Z]|lecteurPro)/.test(k) && !/logos/i.test(k);
+  let m = { ls: {}, idb: {} };
+  try { m = ipcRenderer.sendSync('nat:kv-tout') || m; } catch (e) { return; }
+  let ls; try { ls = window.localStorage; } catch (e) { ls = null; }
+  if (ls) {
+    try {
+      for (const k of Object.keys(m.ls || {})) if (cle(k) && ls.getItem(k) !== m.ls[k]) Storage.prototype.setItem.call(ls, k, m.ls[k]); // le stockage partagé est toujours le plus récent
+      for (let i = 0; i < ls.length; i++) { const k = ls.key(i), v = ls.getItem(k); if (cle(k) && v.length < 300000 && !(k in m.ls)) ipcRenderer.send('nat:kv-ls', k, v); }
+    } catch (e) {}
+    const set = Storage.prototype.setItem, rem = Storage.prototype.removeItem;
+    Storage.prototype.setItem = function (k, v) { set.call(this, k, v); try { if (this === ls && cle(String(k)) && String(v).length < 300000) ipcRenderer.send('nat:kv-ls', String(k), String(v)); } catch (e) {} };
+    Storage.prototype.removeItem = function (k) { rem.call(this, k); try { if (this === ls && cle(String(k))) ipcRenderer.send('nat:kv-ls', String(k), null); } catch (e) {} };
+  }
+  // Base du lecteur (bibliothèque, dossier « Mes films »…) : lue et écrite par la page via cette petite interface
+  window.mwrsStockage = {
+    lire: (k) => (m.idb ? m.idb[k] : undefined),
+    ecrire: (k, v) => { try { m.idb = m.idb || {}; m.idb[k] = v; ipcRenderer.send('nat:kv-idb', k, JSON.parse(JSON.stringify(v))); } catch (e) {} }
+  };
+})();
