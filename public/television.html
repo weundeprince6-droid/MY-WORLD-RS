@@ -5721,15 +5721,7 @@ async function rattacherIsoles() {
   osd(n + ' fichier' + (n > 1 ? 's' : '') + ' rattaché' + (n > 1 ? 's' : '') + ' au dossier « ' + d.name + ' »' + (n < isoles.length ? ' — ' + (isoles.length - n) + ' introuvable(s) ici' : ''));
   synchroniserTout(false);
 }
-function boutonIsoles(bar) {
-  const n = fichiersIsoles().length;
-  if (!n || !bar) return;
-  const b = document.createElement('button');
-  b.textContent = '📂 Rattacher mes ' + n + ' fichier' + (n > 1 ? 's' : '') + ' glissé' + (n > 1 ? 's' : '') + ' à leur dossier';
-  b.title = 'Choisissez une seule fois le dossier qui contient ces fichiers : plus de confirmation fichier par fichier';
-  b.onclick = rattacherIsoles;
-  bar.appendChild(b);
-}
+function boutonIsoles(bar) { /* proposition « rattacher les fichiers glissés » retirée : plus de bouton ni de message */ }
 function proposerSync(roots, refuses) {
   const noms = roots.map((r) => r.name).join(', ');
   const bar = afficherSync('🔒 ' + roots.length + ' dossier' + (roots.length > 1 ? 's' : '') + ' à synchroniser (' + noms + '). Une seule confirmation pour toute la session.');
@@ -5804,7 +5796,6 @@ async function synchroniserTout(demander) {
     regrouper(); renderList(); renderResume(); if (document.body.dataset.mode === 'gallery') renderGalerie(); persist();
     const msg = '✓ Bibliothèque synchronisée : ' + items.length + ' fichiers (+' + ajoutes + ' / −' + retires + '). Plus aucune confirmation pour cette session.';
     if (refuses.length) proposerSync(refuses, refuses);
-    else if (fichiersIsoles().length) { boutonIsoles(afficherSync(msg + ' Il reste des fichiers glissés un par un.', true)); }
     else { afficherSync(msg, true); syncTimer = setTimeout(() => { syncBar.hidden = true; }, 9000); }
   } catch (e) {
     afficherSync('Synchronisation impossible : ' + (e && e.message || e));
