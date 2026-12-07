@@ -160,6 +160,13 @@ function configurerPont() {
     telecharger(job, id, o.format, envoyer);
     return { job };
   });
+  ipcMain.handle('nat:dl-playlist', async (e, lien) => {
+    if (!sur(e)) return { erreur: 'refusé' };
+    const lid = TL.idPlaylist(lien); if (!lid) return { erreur: 'Ce lien n’est pas une playlist YouTube.' };
+    if (choixDl().mode === 'indisponible') return { erreur: choixDl().message };
+    try { await preparerOutils(() => {}); await majYtdlpSiVieux(false); } catch (err) { return { erreur: 'Installation des outils impossible : ' + (err && err.message ? err.message : 'erreur inconnue') + '. Vérifiez votre connexion Internet.' }; }
+    return listerPlaylist(lid);
+  });
   ipcMain.handle('nat:dl-cancel', async (e, job) => { if (sur(e)) arreter(job); });
   // Lecture de tous les formats (comme VLC) : conversion par ffmpeg, mise en cache pour les lectures suivantes
   ipcMain.handle('nat:conv-info', async (e) => (sur(e) ? { pret: ffmpegPret(), indisponible: choixDl().ffmpegZip ? '' : 'Ce système ne permet pas la conversion automatique.' } : null));
@@ -423,6 +430,25 @@ function lancerYtdlp(job, id, format, dossier, emettre) {
       try { chemin = fs.readFileSync(fichierChemin, 'utf8').split(/\r?\n/).filter(Boolean).pop() || ''; } catch (e) {}
       supprimerSilencieux(fichierChemin);
       resolve({ code, journal, chemin });
+    });
+  });
+}
+
+// Liste les vidéos d'une playlist (sans rien télécharger)
+function listerPlaylist(listeId) {
+  return new Promise((resolve) => {
+    let args; try { args = TL.argsPlaylist(listeId); } catch (e) { return resolve({ erreur: 'Lien de playlist invalide.' }); }
+    const python = choixDl().mode === 'python';
+    const enfant = spawn(python ? cheminPython() : cheminYtdlp(), python ? ['-c', 'import yt_dlp; yt_dlp.main()', ...args] : args, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    let sortie = '', journal = '';
+    const minuteur = setTimeout(() => { try { enfant.kill(); } catch (e) {} }, 90000);
+    enfant.stdout.setEncoding('utf8'); enfant.stderr.setEncoding('utf8');
+    enfant.stdout.on('data', (c) => { sortie += c; }); enfant.stderr.on('data', (c) => { journal = (journal + c).slice(-4000); });
+    enfant.on('error', (err) => { clearTimeout(minuteur); resolve({ erreur: String(err && err.message) }); });
+    enfant.on('close', () => {
+      clearTimeout(minuteur);
+      const videos = TL.lirePlaylist(sortie);
+      resolve(videos.length ? { videos, tronquee: videos.length >= TL.MAX_PLAYLIST } : { erreur: /private|unavailable|does not exist|not exist/i.test(journal) ? 'Cette playlist est privée ou introuvable.' : 'Impossible de lire cette playlist. Vérifiez le lien et votre connexion.' });
     });
   });
 }

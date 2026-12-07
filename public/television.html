@@ -2188,7 +2188,7 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
       <label><span><input type="radio" name="ytDlFormat" value="mp4" checked> Vidéo MP4</span><small>Image et son, jusqu’à 1080p</small></label>
       <label><span><input type="radio" name="ytDlFormat" value="mp3"> Audio MP3</span><small>Le son seulement, pour la musique</small></label>
     </div>
-    <div class="dl-ajout"><textarea id="ytDlLiens" rows="2" placeholder="Ajouter d’autres vidéos : collez plusieurs liens YouTube (un par ligne)"></textarea><button type="button" id="ytDlAjouter">＋ Ajouter</button></div>
+    <div class="dl-ajout"><textarea id="ytDlLiens" rows="2" placeholder="Collez des liens de vidéos ou de playlists YouTube (un par ligne)"></textarea><button type="button" id="ytDlAjouter">＋ Ajouter</button></div>
     <div class="dl-dossier"><span id="ytDlDossier"></span><button type="button" id="ytDlChanger">Changer…</button></div>
     <p class="dl-droits">Pour votre usage personnel uniquement. Respectez les droits d’auteur et les conditions d’utilisation de YouTube : ne téléchargez que ce que vous avez le droit de copier, et ne redistribuez pas les fichiers.</p>
   </div>
@@ -5674,15 +5674,32 @@ function renderResume() {
    if (!dlEcoute) dlEcoute = dlApp().ecouter(dlSurEvenement);
    dlLance = true; dlEtat('Démarrage…'); await dlSuite();
  }
- // Ajout de plusieurs liens collés (un par ligne, ou séparés par des espaces)
- function dlAjouterLiens() {
-   const zone = $('ytDlLiens'); const morceaux = (zone.value || '').split(/[\s,;]+/).filter(Boolean); let n = 0, ko = 0;
-   for (const t of morceaux) { const id = youtubeId(t) || ''; if (ID_YT.test(id)) { if (dlAjouter(id, '')) n++; } else ko++; }
-   zone.value = ''; dlRendre(); dlEtat(n ? n + ' vidéo' + (n > 1 ? 's' : '') + ' ajoutée' + (n > 1 ? 's' : '') + ' à la liste.' + (ko ? ' ' + ko + ' lien(s) non reconnu(s).' : '') : ko ? 'Aucun lien YouTube valide trouvé.' : '');
+ // Ajout de plusieurs liens collés (un par ligne, ou séparés par des espaces) : vidéos ou playlists entières
+ const dlIdListe = (t) => { try { const u = new URL(String(t).trim()); const l = u.searchParams.get('list'); return /youtube\.com$|youtu\.be$/i.test(u.hostname) && l && /^[\w-]{10,64}$/.test(l) && !/^RD/i.test(l) ? l : ''; } catch (e) { return ''; } };
+ async function dlAjouterTexte(texte) {
+   const morceaux = String(texte || '').split(/[\s,;]+/).filter(Boolean); let n = 0, ko = 0, listes = 0, erreurListe = '', tronque = false;
+   for (const t of morceaux) {
+     if (dlIdListe(t) && dlApp() && dlApp().playlist) {
+       dlEtat('Lecture de la playlist… (quelques secondes)'); $('ytDlAjouter').disabled = true;
+       let r; try { r = await dlApp().playlist(t); } catch (_) { r = { erreur: 'Impossible de lire la playlist.' }; }
+       $('ytDlAjouter').disabled = false;
+       if (r && r.videos) { listes++; if (r.tronquee) tronque = true; for (const v of r.videos) if (dlAjouter(v.id, v.titre)) n++; dlRendre(); }
+       else erreurListe = (r && r.erreur) || 'Playlist illisible.';
+       continue;
+     }
+     const id = youtubeId(t) || ''; if (ID_YT.test(id)) { if (dlAjouter(id, '')) n++; } else ko++;
+   }
+   dlRendre();
+   if (erreurListe) dlEtat('⚠ ' + erreurListe + (n ? ' · ' + n + ' vidéo(s) ajoutée(s).' : ''));
+   else dlEtat(n ? n + ' vidéo' + (n > 1 ? 's' : '') + ' ajoutée' + (n > 1 ? 's' : '') + ' à la liste' + (listes ? ' (playlist)' : '') + '.' + (tronque ? ' Les 200 premières vidéos seulement.' : '') + (ko ? ' ' + ko + ' lien(s) non reconnu(s).' : '') : ko ? 'Aucun lien YouTube valide trouvé.' : '');
+   return n;
  }
+ async function dlAjouterLiens() { const zone = $('ytDlLiens'); const t = zone.value; zone.value = ''; await dlAjouterTexte(t); }
  $('ytDlAjouter')?.addEventListener('click', dlAjouterLiens);
  $('ytDlNow')?.addEventListener('click', () => { if (youtubeCurrentId) dlOuvrir(youtubeCurrentId, youtubeCurrentTitle); });
- $('youtubeDlLink')?.addEventListener('click', () => {
+ $('youtubeDlLink')?.addEventListener('click', async () => {
+   const lien = $('youtubeUrl').value || '';
+   if (dlIdListe(lien)) { await dlOuvrir('', ''); if (dlApp()) await dlAjouterTexte(lien); return; } // lien de playlist : on charge toutes ses vidéos
    const id = youtubeId($('youtubeUrl').value || '');
    if (!ID_YT.test(id)) { if (dlFile.length) { dlOuvrir('', ''); return; } $('youtubeStatus').textContent = 'Collez d’abord un lien YouTube valide, puis cliquez sur Télécharger.'; return; }
    dlOuvrir(id, '');
