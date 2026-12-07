@@ -167,6 +167,32 @@ function configurerPont() {
     try { await preparerOutils(() => {}); await majYtdlpSiVieux(false); } catch (err) { return { erreur: 'Installation des outils impossible : ' + (err && err.message ? err.message : 'erreur inconnue') + '. Vérifiez votre connexion Internet.' }; }
     return listerPlaylist(lid);
   });
+  // Connexion Spotify : la fenêtre du lecteur n'a pas le droit d'aller sur un autre site ; on ouvre donc la page d'autorisation Spotify dans une fenêtre à part,
+  // on intercepte le retour (adresse de redirection enregistrée chez Spotify) et on remet le code au lecteur, qui finit la connexion.
+  ipcMain.handle('nat:spotify-auth', async (e, url) => {
+    if (!sur(e) || typeof url !== 'string') return { erreur: 'refusé' };
+    let u; try { u = new URL(url); } catch (err) { return { erreur: 'Adresse invalide.' }; }
+    const retour = u.searchParams.get('redirect_uri') || '';
+    if (u.origin !== 'https://accounts.spotify.com' || u.pathname !== '/authorize' || !/^https:\/\/[\w.-]+\.github\.io\//.test(retour)) return { erreur: 'Adresse de connexion refusée.' };
+    return new Promise((resolve) => {
+      let fini = false;
+      const fin = (r) => { if (fini) return; fini = true; resolve(r); try { if (!w.isDestroyed()) w.close(); } catch (err) {} };
+      const w = new BrowserWindow({ width: 500, height: 740, parent: fenetre, modal: true, autoHideMenuBar: true, title: 'Connexion à Spotify', backgroundColor: '#121212',
+        webPreferences: { partition: 'persist:spotify', nodeIntegration: false, contextIsolation: true, sandbox: true } });
+      w.setMenu(null); w.webContents.setUserAgent(UA);
+      const surRetour = (ev, dest) => {
+        if (!String(dest).startsWith(retour)) return;
+        ev.preventDefault();
+        let p; try { p = new URL(dest).searchParams; } catch (err) { return fin({ erreur: 'Réponse Spotify illisible.' }); }
+        fin({ code: p.get('code') || '', state: p.get('state') || '', error: p.get('error') || '', description: p.get('error_description') || '' });
+      };
+      w.webContents.on('will-redirect', surRetour); w.webContents.on('will-navigate', surRetour);
+      w.webContents.setWindowOpenHandler(({ url: x }) => { if (/^https:\/\/(accounts\.spotify\.com|accounts\.google\.com|www\.facebook\.com|appleid\.apple\.com)\//i.test(x)) w.loadURL(x); return { action: 'deny' }; });
+      w.webContents.on('did-fail-load', (ev, code, desc, dest, principal) => { if (principal && code !== -3 && !String(dest).startsWith(retour)) fin({ erreur: 'Impossible de joindre Spotify (' + desc + '). Vérifiez votre connexion Internet.' }); });
+      w.on('closed', () => fin({ erreur: 'Connexion annulée.' }));
+      w.loadURL(url);
+    });
+  });
   ipcMain.handle('nat:dl-cancel', async (e, job) => { if (sur(e)) arreter(job); });
   // Lecture de tous les formats (comme VLC) : conversion par ffmpeg, mise en cache pour les lectures suivantes
   ipcMain.handle('nat:conv-info', async (e) => (sur(e) ? { pret: ffmpegPret(), indisponible: choixDl().ffmpegZip ? '' : 'Ce système ne permet pas la conversion automatique.' } : null));
