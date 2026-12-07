@@ -6237,3 +6237,19 @@ body[data-mode="video"] #mesFilmsList>button.mf-card,
 body[data-mode="audio"] #mesFilmsList>button.mf-card {
   border-radius:0!important;
 }
+
+
+/* Zone de contenu élargie : colonne latérale légèrement réduite et marges du lecteur resserrées. */
+@media(min-width:821px){
+  #app{grid-template-columns:minmax(225px,250px) minmax(0,1fr)!important}
+  #stage{padding:8px!important;gap:7px!important}
+  body[data-mode="video"] #viewer,body[data-mode="audio"] #viewer{
+    margin:6px 8px 0!important;min-width:0!important;width:auto!important
+  }
+  body[data-mode="video"] #titleBar,body[data-mode="audio"] #titleBar{
+    margin:5px 8px 0!important
+  }
+  body[data-mode="video"] #controls,body[data-mode="audio"] #controls{
+    margin:5px 8px 8px!important
+  }
+}
