@@ -6218,3 +6218,20 @@ setInterval(playbackDockRefresh,1200);
 </script>
 </body>
 </html>
+
+
+/* Lecteur : angles droits pour les compartiments et cartes, sans modifier les boutons. */
+body[data-mode="video"] #viewer,
+body[data-mode="audio"] #viewer,
+body[data-mode="video"] #titleBar,
+body[data-mode="audio"] #titleBar,
+body[data-mode="video"] #controls,
+body[data-mode="audio"] #controls,
+body[data-mode="video"] #playlist li:not(.grp),
+body[data-mode="audio"] #playlist li:not(.grp),
+body[data-mode="video"] #playlist li.grp,
+body[data-mode="audio"] #playlist li.grp,
+body[data-mode="video"] #mesFilmsList>button.mf-card,
+body[data-mode="audio"] #mesFilmsList>button.mf-card {
+  border-radius:0!important;
+}
