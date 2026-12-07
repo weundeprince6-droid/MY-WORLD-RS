@@ -187,3 +187,6 @@ window.mwrsConversion = {
     ecrire: (k, v) => { try { m.idb = m.idb || {}; m.idb[k] = v; ipcRenderer.send('nat:kv-idb', k, JSON.parse(JSON.stringify(v))); } catch (e) {} }
   };
 })();
+
+// Connexion Spotify dans une fenêtre à part (le lecteur ne quitte jamais sa page)
+window.mwrsSpotify = { auth: (url) => inv('nat:spotify-auth', url) };
