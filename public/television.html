@@ -688,6 +688,8 @@ body.gold #titleBar{background:#1a1a18!important}
 .yt-dl-chip:hover,.yt-dl-chip:focus-visible{opacity:1;border-color:var(--accent);outline:none}
 #ytDlNow{flex:none;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:999px;padding:4px 12px;font-size:12.5px;cursor:pointer}
 #ytDlNow:hover{border-color:var(--accent)}
+#ytStopTop:disabled{opacity:.4;cursor:default}
+#ytStopTop:not(:disabled){border-color:#c0504d}
 body:not([data-mode="youtube"]) #ytDlNow{display:none}
 #ytDlDialog{max-width:min(460px,92vw);width:100%;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text);padding:18px}
 #ytDlDialog::backdrop{background:rgba(0,0,0,.6)}
@@ -1756,6 +1758,8 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
         </form>
         <div class="yt-top-actions">
           <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Ouvrir YouTube ↗</a>
+          <button id="ytStopTop" type="button" title="Arrêter la vidéo en cours de lecture" disabled>⏹ Arrêter la vidéo</button>
+          <button id="ytDlTop" type="button" title="Télécharger la vidéo en cours, ou plusieurs vidéos à la fois">⬇ Télécharger</button>
           <button id="youtubeBack" type="button">Mes fichiers</button>
         </div>
       </header>
@@ -5437,7 +5441,18 @@ function renderResume() {
    if (!ytResults.children.length) youtubeSearch('tendances RDC');
  }
  function youtubeHide() { youtubePane.hidden = true; if (!tvDriveActive && mesFilmsPane.hidden && !matchsActive) $('playlist').hidden = false; ytMajRetour(); }
- function ytMajRetour() { const r = $('ytRetour'); if (r) r.hidden = !(document.body.dataset.mode === 'youtube' && youtubePane.hidden); }
+ function ytMajRetour() { const r = $('ytRetour'); if (r) r.hidden = !(document.body.dataset.mode === 'youtube' && youtubePane.hidden); ytMajStop(); }
+ function ytMajStop() { const b = $('ytStopTop'); if (b) b.disabled = !youtubeCurrentId; }
+ // Arrêter la vidéo qui joue (même quand on parcourt les résultats : le son ne continue plus derrière)
+ function youtubeStop() {
+   try { youtubeFrame.src = 'about:blank'; } catch (e) {}
+   youtubeCurrentId = ''; youtubeCurrentTitle = ''; youtubePaused = true; youtubeCurrentTime = 0;
+   if (playbackKind === 'youtube') playbackKind = '';
+   $('nowPlaying').textContent = 'Aucun média'; $('youtubeStatus').textContent = '⏹ Vidéo arrêtée.';
+   try { updatePlayBtn(); } catch (e) {} ytMajStop();
+ }
+ $('ytStopTop')?.addEventListener('click', youtubeStop);
+ $('ytDlTop')?.addEventListener('click', () => { if (youtubeCurrentId) dlOuvrir(youtubeCurrentId, youtubeCurrentTitle); else dlOuvrir('', ''); });
  $('ytRetour')?.addEventListener('click', () => { youtubePane.hidden = false; ytMajRetour(); });
  youtubeTab?.addEventListener('click', youtubeShow);
  const ytKeyInput = $('youtubeApiKey'), ytResults = $('youtubeResults');
