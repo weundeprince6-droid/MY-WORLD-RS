@@ -1591,6 +1591,9 @@ body[data-mode="goals"] #sidebar #playlist{display:none!important}
 /* ── Lecture des films : même présentation que le lecteur TV (en-tête, liste en cartes, cadre vidéo, barre du bas étiquetée) ── */
 #mediaHead{display:none}
 body[data-mode="video"] #mediaHead,body[data-mode="audio"] #mediaHead{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#080d17,#0a1220)}
+/* Lecteur vidéo/audio : retirer la marque et le libellé « Lecture en cours », conserver le bouton Retour. */
+body[data-mode="video"] #mediaHead .mh-brand,body[data-mode="audio"] #mediaHead .mh-brand,body[data-mode="video"] #mediaHead .mh-titre,body[data-mode="audio"] #mediaHead .mh-titre{display:none!important}
+body[data-mode="video"] #mediaHead,body[data-mode="audio"] #mediaHead{justify-content:flex-end;padding:6px 18px!important;min-height:0}
 #mediaHead .mh-brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:15px}
 #mediaHead .mh-logo{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#12a874,#0b7a55);color:#fff;font-size:12px;font-weight:900;letter-spacing:.5px}
 #mediaHead .mh-titre{flex:1;text-align:center;color:#f5bd43;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
