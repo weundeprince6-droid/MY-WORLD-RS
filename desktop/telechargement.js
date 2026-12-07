@@ -27,6 +27,9 @@ const urlVideo = (id) => 'https://www.youtube.com/watch?v=' + id;
 
 // ---------- Arguments de yt-dlp ----------
 const FORMATS = ['mp4', 'mp3'];
+// MP4 lisible partout (VLC, TV, téléphone, Windows) : on veut de l'H.264 (avc1) + AAC, jamais de l'AV1 que beaucoup de lecteurs ne savent pas décoder.
+// L'AV1 / VP9 n'est pris qu'en dernier recours, si la vidéo n'existe dans aucun autre codec.
+const FORMAT_MP4 = 'bv*[vcodec^=avc1][height<=1080]+ba[ext=m4a]/b[vcodec^=avc1][ext=mp4]/bv*[vcodec^=avc][height<=1080]+ba[acodec^=mp4a]/bv*[ext=mp4][vcodec!^=av01][height<=1080]+ba[ext=m4a]/b[ext=mp4][vcodec!^=av01]/bv*+ba/b';
 function argsYtdlp({ id, format, dossier, ffmpeg, fichierChemin }) {
   if (!/^[\w-]{11}$/.test(id || '')) throw new Error('identifiant de vidéo invalide');
   if (!FORMATS.includes(format)) throw new Error('format inconnu');
@@ -40,7 +43,7 @@ function argsYtdlp({ id, format, dossier, ffmpeg, fichierChemin }) {
     '--print-to-file', 'after_move:filepath', fichierChemin
   ];
   if (format === 'mp3') a.push('-x', '--audio-format', 'mp3', '--audio-quality', '0');
-  else a.push('-f', 'bv*[ext=mp4][height<=1080]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4');
+  else a.push('-f', FORMAT_MP4, '--merge-output-format', 'mp4');
   a.push('--', urlVideo(id));
   return a;
 }
