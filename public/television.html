@@ -1709,7 +1709,10 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
         <button data-filter="image">Photos</button>
         <button data-filter="doc">Documents</button>
         <button data-filter="favoris" id="favorisTab" title="Fichiers cochés ★">★ Favoris</button>
-        <button type="button" id="mesFilmsTab">Mes films et séries</button>
+        <button type="button" id="mesFilmsTab">Séries</button>
+        <button type="button" id="filmsTab">Films</button>
+        <button type="button" id="musVidTab">Musique vidéo</button>
+        <button type="button" id="audioTab">Mes audios</button>
         <button type="button" id="tvDriveTab">Google Drive</button>
         <button type="button" id="youtubeTab">▶ YouTube</button>
         <button type="button" id="webReaderTab">🌐 Actualités & Web</button>
@@ -1726,11 +1729,11 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
     <ul id="playlist"></ul>
     <section id="mesFilmsPane" hidden style="flex:1;min-height:0;overflow:auto;padding:10px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-        <strong style="flex:1;min-width:0"><span class="mf-ttl">Films et séries</span> <em id="mesFilmsCount"></em></strong>
+        <strong style="flex:1;min-width:0"><span class="mf-ttl">Séries</span> <em id="mesFilmsCount"></em></strong>
         <button id="mesFilmsChoisir" type="button" title="Choisir le dossier de vos films et séries" aria-label="Choisir le dossier"><span>📁</span></button>
         <button id="mesFilmsActualiser" type="button" title="Synchroniser : chercher les nouvelles vidéos" aria-label="Synchroniser"><span>↻</span></button>
       </div>
-      <p id="mesFilmsStatus" style="font-size:12px;color:var(--muted)">Choisissez le dossier qui contient vos films et séries.</p>
+      <p id="mesFilmsStatus" style="font-size:12px;color:var(--muted)">Choisissez le dossier qui contient vos séries.</p>
       <div id="mesFilmsList"></div>
     </section>
     <section id="tvDrivePane" hidden style="flex:1;min-height:0;overflow:auto;padding:10px">
@@ -2285,7 +2288,7 @@ const openDB = () => dbP || (dbP = new Promise((res, rej) => {
   r.onerror = () => rej(r.error);
 }));
 // Application Windows : ces clés sont aussi gardées dans un fichier partagé, lu identiquement en ligne et hors ligne
-const PARTAGE_DB = ['library', 'mesFilmsFolder'];
+const PARTAGE_DB = ['library', 'mesFilmsFolder', 'filmsFolder', 'musVidFolder', 'audioFolder'];
 const DB = {
   async _get(k) { try { const db = await openDB(); return await new Promise((res) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(window.__reviveNat ? window.__reviveNat(q.result) : q.result); q.onerror = () => res(undefined); }); } catch (e) { return undefined; } },
   async _set(k, v) { try { const db = await openDB(); return await new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); }); } catch (e) { return false; } },
@@ -3423,7 +3426,7 @@ $('tabs').onclick = (e) => {
   if (b.id === 'aboTab') { window.location.href = 'lecteur-pro-abonne.html'; return; }
   if (b.id === 'settingsTab') { window.location.href = 'lecteur-pro-parametres.html'; return; }
   if (b.id === 'offresTab') { window.location.href = 'lecteur-pro-offres.html'; return; }
-  if (b.id === 'tvDriveTab' || b.id === 'mesFilmsTab' || b.id === 'youtubeTab' || b.id === 'matchsTab' || b.id === 'fifaTab' || b.id === 'goalsTab' || b.id === 'tvTab') return;
+  if (b.id === 'tvDriveTab' || b.id === 'mesFilmsTab' || b.id === 'filmsTab' || b.id === 'musVidTab' || b.id === 'audioTab' || b.id === 'youtubeTab' || b.id === 'matchsTab' || b.id === 'fifaTab' || b.id === 'goalsTab' || b.id === 'tvTab') return;
   if (typeof tvHide === 'function') tvHide();
   if (typeof tvDriveHide === 'function') tvDriveHide();
   if (typeof youtubeHide === 'function') youtubeHide();
@@ -4041,8 +4044,18 @@ function renderResume() {
 
 
  // ================= Google Drive dans la Télévision =================
- const mesFilmsTab = $('mesFilmsTab'), mesFilmsPane = $('mesFilmsPane'), mesFilmsStatus = $('mesFilmsStatus'), mesFilmsList = $('mesFilmsList');
- let mesFilmsFolder = null, mesFilmsItems = [];
+ // ===== Rubriques « bibliothèque » : Séries, Films, Musique vidéo, Audio — chacune a son dossier, sa synchronisation et ses cartes =====
+ const mesFilmsPane = $('mesFilmsPane'), mesFilmsStatus = $('mesFilmsStatus'), mesFilmsList = $('mesFilmsList');
+ const COLLECTIONS = {
+   series: { tab: 'mesFilmsTab', titre: 'Séries', type: 'video', cle: 'mesFilmsFolder', mot: 'séries', icone: '📺', vide: 'Aucune vidéo trouvée dans ce dossier.', invite: 'Choisissez le dossier qui contient vos séries.' },
+   films: { tab: 'filmsTab', titre: 'Films', type: 'video', cle: 'filmsFolder', mot: 'films', icone: '🎬', vide: 'Aucun film trouvé dans ce dossier.', invite: 'Choisissez le dossier qui contient vos films.' },
+   musvid: { tab: 'musVidTab', titre: 'Musique vidéo', type: 'video', cle: 'musVidFolder', mot: 'clips', icone: '🎤', vide: 'Aucun clip trouvé dans ce dossier.', invite: 'Choisissez le dossier qui contient vos clips et musiques vidéo.' },
+   audio: { tab: 'audioTab', titre: 'Mes audios', type: 'audio', cle: 'audioFolder', mot: 'morceaux', icone: '🎵', vide: 'Aucun fichier audio trouvé dans ce dossier.', invite: 'Choisissez le dossier qui contient votre musique.' }
+ };
+ Object.values(COLLECTIONS).forEach((c) => { c.dossier = null; c.items = []; });
+ let colActive = 'series';
+ const col = () => COLLECTIONS[colActive];
+ const tousDossiersCols = () => Object.values(COLLECTIONS).map((c) => c.dossier).filter(Boolean);
  function mfInfos(nom) {
    let t = String(nom || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_.]+/g, ' ');
    const q = (t.match(/(\d{3,4})\s*p\b/i) || [])[1] || '';
@@ -4053,27 +4066,44 @@ function renderResume() {
    if (!titre) titre = t.replace(/[_.\-\[\]()]+/g, ' ').replace(/\s+/g, ' ').trim();
    return { titre, saison: se ? +se[1] : 0, episode: se ? +se[2] : 0, q, vf, serie: !!se };
  }
- function afficherMesFilms() {
-   mesFilmsList.innerHTML = '';
-   if (!mesFilmsItems.length) { mesFilmsList.textContent = 'Aucune vidéo trouvée dans ce dossier.'; return; }
+ const fmtDuree = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+ // Nom lisible d'un clip / d'un morceau : sans extension, sans identifiant [xxxxxxxxxxx], sans « (official video) »
+ function nomPropre(nom) {
+   let t = String(nom || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\s*\[[\w-]{11}\]\s*$/, '').replace(/[_]+/g, ' ');
+   t = t.replace(/\s*[\(\[](official[^)\]]*|lyrics?[^)\]]*|video[^)\]]*|clip[^)\]]*|audio[^)\]]*|hd|4k|\d{3,4}p)[\)\]]/gi, '').replace(/\s+/g, ' ').trim();
+   return t || String(nom || '');
+ }
+ // Groupes d'une rubrique : séries par titre/saison ; films en liste ; clips en liste ; audio par dossier (album / artiste)
+ function groupesCollection(c) {
    const groupes = new Map();
-   mesFilmsItems.forEach((it) => { const i = mfInfos(it.name); const k = i.serie ? i.titre + '|' + i.saison : '\u0001Films'; if (!groupes.has(k)) groupes.set(k, { serie: i.serie, titre: i.titre, saison: i.saison, liste: [] }); groupes.get(k).liste.push({ it, i }); });
-   const ordre = [...groupes.values()].sort((a, b) => (a.serie === b.serie ? 0 : a.serie ? -1 : 1) || a.titre.localeCompare(b.titre, 'fr', { numeric: true }) || a.saison - b.saison);
-   const fmt = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-   ordre.forEach((g) => {
+   const ajouter = (k, g, it, i) => { if (!groupes.has(k)) groupes.set(k, { ...g, liste: [] }); groupes.get(k).liste.push({ it, i }); };
+   c.items.forEach((it) => {
+     const i = mfInfos(it.name);
+     if (c === COLLECTIONS.series) { if (i.serie) ajouter(i.titre + '|' + i.saison, { serie: true, titre: i.titre, saison: i.saison }, it, i); else ajouter('\u0001Autres', { serie: false, titre: 'Autres vidéos', saison: 0 }, it, i); }
+     else if (c === COLLECTIONS.audio) { const seg = String(it.path || '').split('/').filter(Boolean); const dossier = seg.length > 1 ? seg[seg.length - 2] : 'Titres'; ajouter(dossier, { serie: false, titre: dossier, saison: 0 }, it, i); }
+     else ajouter('\u0001Tous', { serie: false, titre: c.icone + ' ' + c.titre, saison: 0 }, it, i);
+   });
+   return [...groupes.values()].sort((a, b) => (a.serie === b.serie ? 0 : a.serie ? -1 : 1) || a.titre.localeCompare(b.titre, 'fr', { numeric: true }) || a.saison - b.saison);
+ }
+ function afficherMesFilms() {
+   const c = col(); mesFilmsList.innerHTML = '';
+   $('mesFilmsPane').dataset.col = colActive;
+   if (!c.items.length) { mesFilmsList.textContent = c.vide; return; }
+   groupesCollection(c).forEach((g) => {
      const h = document.createElement('div'); h.className = 'mf-titre';
      h.innerHTML = '<span class="mf-t"></span><span class="mf-n"></span>';
-     h.querySelector('.mf-t').textContent = g.serie ? g.titre + (g.saison ? ' · Saison ' + g.saison : '') : '🎬 Films';
-     h.querySelector('.mf-n').textContent = g.liste.length + (g.liste.length > 1 ? (g.serie ? ' épisodes' : ' films') : (g.serie ? ' épisode' : ' film'));
+     h.querySelector('.mf-t').textContent = g.serie ? g.titre + (g.saison ? ' · Saison ' + g.saison : '') : g.titre;
+     const n = g.liste.length;
+     h.querySelector('.mf-n').textContent = n + (g.serie ? (n > 1 ? ' épisodes' : ' épisode') : c.type === 'audio' ? (n > 1 ? ' morceaux' : ' morceau') : c === COLLECTIONS.musvid ? (n > 1 ? ' clips' : ' clip') : (n > 1 ? ' vidéos' : ' vidéo'));
      mesFilmsList.appendChild(h);
-     g.liste.sort((a, b) => g.serie ? a.i.episode - b.i.episode : a.i.titre.localeCompare(b.i.titre, 'fr', { numeric: true })).forEach(({ it, i }) => {
+     g.liste.sort((a, b) => g.serie ? a.i.episode - b.i.episode : nomPropre(a.it.name).localeCompare(nomPropre(b.it.name), 'fr', { numeric: true })).forEach(({ it, i }) => {
        const b = document.createElement('button'); b.type = 'button'; b.className = 'mf-card'; b.title = it.path || it.name;
        const pr = prog[it.key], vu = pr && pr.done, reste = pr && !pr.done && pr.t > 20 && pr.d ? pr : null;
-       const badge = document.createElement('span'); badge.className = 'mf-badge'; badge.textContent = g.serie ? 'E' + String(i.episode).padStart(2, '0') : '▶';
+       const badge = document.createElement('span'); badge.className = 'mf-badge'; badge.textContent = g.serie ? 'E' + String(i.episode).padStart(2, '0') : c.type === 'audio' ? '♪' : c === COLLECTIONS.musvid ? '🎤' : '▶';
        if (vu) badge.classList.add('vu');
        const corps = document.createElement('span'); corps.className = 'mf-corps';
-       const l1 = document.createElement('strong'); l1.textContent = g.serie ? 'Épisode ' + i.episode : i.titre;
-       const l2 = document.createElement('small'); l2.textContent = [g.serie && g.saison ? 'S' + String(g.saison).padStart(2, '0') + 'E' + String(i.episode).padStart(2, '0') : '', i.q ? i.q + 'p' : '', i.vf, vu ? '✓ Vu' : reste ? 'Reprendre à ' + fmt(reste.t) : ''].filter(Boolean).join(' · ');
+       const l1 = document.createElement('strong'); l1.textContent = g.serie ? 'Épisode ' + i.episode : (c === COLLECTIONS.series || c === COLLECTIONS.films) ? i.titre : nomPropre(it.name);
+       const l2 = document.createElement('small'); l2.textContent = [g.serie && g.saison ? 'S' + String(g.saison).padStart(2, '0') + 'E' + String(i.episode).padStart(2, '0') : '', i.q ? i.q + 'p' : '', i.vf, vu ? '✓ Vu' : reste ? 'Reprendre à ' + fmtDuree(reste.t) : ''].filter(Boolean).join(' · ');
        corps.append(l1, l2);
        if (reste) { const bar = document.createElement('span'); bar.className = 'mf-bar'; const f = document.createElement('i'); f.style.width = Math.min(100, Math.round(reste.t / reste.d * 100)) + '%'; bar.appendChild(f); corps.appendChild(bar); }
        b.append(badge, corps);
@@ -4082,32 +4112,35 @@ function renderResume() {
      });
    });
  }
- async function synchroniserMesFilms(demander = false) {
-   if (!mesFilmsFolder) mesFilmsFolder = await DB.get('mesFilmsFolder');
-   if (!mesFilmsFolder) { mesFilmsStatus.textContent = 'Choisissez une fois votre dossier Mes films et séries.'; afficherMesFilms(); return; }
+ async function synchroniserMesFilms(demander = false, c = col()) {
+   const actif = c === col(); const dire = (t) => { if (actif) mesFilmsStatus.textContent = t; };
+   const redessiner = () => { if (actif) afficherMesFilms(); };
+   if (!c.dossier) c.dossier = await DB.get(c.cle);
+   if (!c.dossier) { dire(c.invite); redessiner(); return; }
    try {
-     let p = await mesFilmsFolder.queryPermission({ mode: 'read' });
-     if (p !== 'granted' && demander) p = await mesFilmsFolder.requestPermission({ mode: 'read' });
-     if (p !== 'granted') { mesFilmsStatus.textContent = 'Autorisation nécessaire : cliquez sur Synchroniser pour autoriser à nouveau l’accès au dossier.'; afficherMesFilms(); return; }
-     mesFilmsStatus.textContent = 'Recherche des nouvelles vidéos…';
-     const trouvees = (await scanDir(mesFilmsFolder)).filter(x => x.type === 'video');
-     const existantes = new Map(items.filter(x => x.dirHandle === mesFilmsFolder && x.type === 'video').map(x => [x.path, x]));
+     let p = await c.dossier.queryPermission({ mode: 'read' });
+     if (p !== 'granted' && demander) p = await c.dossier.requestPermission({ mode: 'read' });
+     if (p !== 'granted') { dire('Autorisation nécessaire : cliquez sur Synchroniser pour autoriser à nouveau l’accès au dossier.'); redessiner(); return; }
+     dire('Recherche des nouveaux fichiers…');
+     const trouvees = (await scanDir(c.dossier)).filter(x => x.type === c.type);
+     const existantes = new Map(items.filter(x => x.dirHandle === c.dossier && x.type === c.type).map(x => [x.path, x]));
      for (const it of trouvees) { const old = existantes.get(it.path); if (old) { old.file = it.file; old.size = it.size; old.mod = it.mod; old.key = it.key; old.subs = it.subs; } else items.push(it); }
-     mesFilmsItems = trouvees; regrouper(); renderList(); persist(); afficherMesFilms();
-     mesFilmsStatus.textContent = trouvees.length + ' vidéo(s) dans « ' + mesFilmsFolder.name + ' » — bibliothèque synchronisée.';
-   } catch (e) { mesFilmsStatus.textContent = 'Impossible de lire ce dossier. Vérifiez qu’il existe et réessayez.'; }
+     c.items = trouvees; regrouper(); renderList(); persist(); redessiner();
+     dire(trouvees.length + (c.type === 'audio' ? ' fichier(s) audio' : ' vidéo(s)') + ' dans « ' + c.dossier.name + ' » — bibliothèque synchronisée.');
+   } catch (e) { dire('Impossible de lire ce dossier. Vérifiez qu’il existe et réessayez.'); }
  }
  async function choisirDossierMesFilms() {
+   const c = col();
    if (!('showDirectoryPicker' in window)) { mesFilmsStatus.textContent = 'Ce navigateur ne prend pas en charge le choix automatique de dossier. Essayez Edge ou Chrome récent.'; return; }
    try {
      const d = await window.showDirectoryPicker({ mode: 'read' });
-     mesFilmsFolder = d;
+     c.dossier = d;
      // Demander l'autorisation immédiatement après le sélecteur : une attente IndexedDB
      // préalable peut faire expirer l'activation utilisateur nécessaire dans Edge.
      let permission = 'prompt';
      try { permission = await d.requestPermission({ mode: 'read' }); } catch (_) {}
      // Conserver le handle même si Edge demande une nouvelle autorisation plus tard.
-     await DB.set('mesFilmsFolder', d);
+     await DB.set(c.cle, d);
      // Protège IndexedDB contre l'éviction, mais ne rend pas l'autorisation permanente.
      if (navigator.storage && navigator.storage.persist) {
        try { await navigator.storage.persist(); } catch (_) {}
@@ -4116,19 +4149,28 @@ function renderResume() {
        mesFilmsStatus.textContent = 'Dossier mémorisé. Dans Edge, cliquez sur Synchroniser et autorisez l’accès si la fenêtre apparaît.';
        return;
      }
-     await synchroniserMesFilms(false);
+     await synchroniserMesFilms(false, c);
    } catch (e) { if (e.name !== 'AbortError') mesFilmsStatus.textContent = 'Sélection du dossier impossible. Vérifiez les autorisations du site dans Edge.'; }
  }
- function afficherOngletMesFilms() {
+ function majEnteteCollection() {
+   const c = col(); const t = document.querySelector('#mesFilmsPane .mf-ttl'); if (t) t.textContent = c.titre;
+   $('mesFilmsChoisir').title = 'Choisir le dossier : ' + c.mot; $('mesFilmsChoisir').setAttribute('aria-label', 'Choisir le dossier : ' + c.mot);
+   $('mesFilmsActualiser').title = 'Synchroniser : chercher les nouveaux ' + (c.type === 'audio' ? 'fichiers audio' : 'fichiers vidéo');
+   const n = $('mesFilmsCount'); if (n) n.textContent = c.items.length ? String(c.items.length) : '';
+   mesFilmsStatus.textContent = c.dossier ? c.items.length + (c.type === 'audio' ? ' fichier(s) audio' : ' vidéo(s)') + ' dans « ' + c.dossier.name + ' » — bibliothèque synchronisée.' : c.invite;
+ }
+ function afficherOngletCollection(id) {
+   colActive = id; const c = col();
    tvDriveHide(); youtubeHide(); matchsHide(); fifaHide(); $('playlist').hidden = true; mesFilmsPane.hidden = false;
-   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b === mesFilmsTab));
-   if (!mesFilmsItems.length) synchroniserMesFilms(false);
+   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.id === c.tab));
+   majEnteteCollection(); afficherMesFilms();
+   if (!c.items.length) synchroniserMesFilms(false, c);
  }
  function cacherOngletMesFilms() { mesFilmsPane.hidden = true; $('playlist').hidden = false; }
- mesFilmsTab?.addEventListener('click', afficherOngletMesFilms);
+ Object.entries(COLLECTIONS).forEach(([id, c]) => $(c.tab)?.addEventListener('click', () => afficherOngletCollection(id)));
  // Le message « N vidéo(s) … synchronisée » devient un petit badge ; seuls les messages à lire restent affichés.
- new MutationObserver(() => { const t = mesFilmsStatus.textContent || '', m = t.match(/^(\d+) vidéo/); mesFilmsStatus.classList.toggle('ok', !!m || /^Recherche des nouvelles/.test(t)); const c = $('mesFilmsCount'); if (c && m) { c.textContent = m[1]; c.title = m[1] + (+m[1] > 1 ? ' vidéos' : ' vidéo') + ' — bibliothèque synchronisée'; } }).observe(mesFilmsStatus, { childList: true, characterData: true, subtree: true });
- window.mwMesFilms = (l) => { mesFilmsItems = l; afficherMesFilms(); }; // point d'entrée pour les tests
+ new MutationObserver(() => { const t = mesFilmsStatus.textContent || '', m = t.match(/^(\d+) (?:vidéo|fichier)/); mesFilmsStatus.classList.toggle('ok', !!m || /^Recherche des nouveaux/.test(t)); const c = $('mesFilmsCount'); if (c && m) { c.textContent = m[1]; c.title = m[1] + ' — bibliothèque synchronisée'; } }).observe(mesFilmsStatus, { childList: true, characterData: true, subtree: true });
+ window.mwMesFilms = (l, id) => { if (id) colActive = id; col().items = l; afficherMesFilms(); }; // point d'entrée pour les tests
  $('mesFilmsChoisir')?.addEventListener('click', choisirDossierMesFilms);
  $('mesFilmsActualiser')?.addEventListener('click', () => synchroniserMesFilms(true));
  const tvDriveTab = $('tvDriveTab'), tvDrivePane = $('tvDrivePane'), tvDriveList = $('tvDriveList'), tvDriveStatus = $('tvDriveStatus');
@@ -5814,7 +5856,7 @@ let syncTimer = null;
 async function racinesDossiers() {
   const objets = new Set();
   for (const it of items) if (it.dirHandle) objets.add(it.dirHandle);
-  if (mesFilmsFolder) objets.add(mesFilmsFolder);
+  tousDossiersCols().forEach((d) => objets.add(d));
   const roots = [], idx = new Map();
   for (const h of objets) {
     let r = null;
@@ -5957,8 +5999,7 @@ if (btnRestart) btnRestart.addEventListener('click', () => {
     items = propres; regrouper(); renderList();
     if (propres.length !== lib.length) persist();
   }
-  mesFilmsFolder = await DB.get('mesFilmsFolder');
-  if (mesFilmsFolder) await synchroniserMesFilms(false);
+  for (const c of Object.values(COLLECTIONS)) { c.dossier = await DB.get(c.cle); if (c.dossier) await synchroniserMesFilms(false, c); }
   renderResume();
   // Tous les dossiers : synchro silencieuse si déjà autorisés, sinon un bouton de confirmation s'affiche
   try { await synchroniserTout(false); } catch (e) {}
