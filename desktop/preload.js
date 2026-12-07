@@ -148,6 +148,7 @@ window.mwrsTelechargement = {
   info: () => inv('nat:dl-info'),
   changerDossier: () => inv('nat:dl-dossier'),
   lancer: (id, format) => inv('nat:dl-start', { id, format }),
+  playlist: (lien) => inv('nat:dl-playlist', lien),
   annuler: (job) => inv('nat:dl-cancel', job),
   afficher: (chemin) => inv('nat:dl-show', chemin),
   ecouter: (f) => { ecouteursDl.add(f); return () => ecouteursDl.delete(f); }

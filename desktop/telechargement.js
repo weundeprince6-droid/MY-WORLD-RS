@@ -48,6 +48,31 @@ function argsYtdlp({ id, format, dossier, ffmpeg, fichierChemin }) {
   return a;
 }
 
+// ---------- Playlists ----------
+const MAX_PLAYLIST = 200;
+// Identifiant de playlist d'un lien YouTube (youtube.com/playlist?list=… ou une vidéo ouverte dans sa playlist). Les « mix » automatiques (RD…) sont infinis : refusés.
+function idPlaylist(entree) {
+  let u; try { u = new URL(String(entree || '').trim()); } catch (e) { return null; }
+  if (!/^(www\.|m\.|music\.)?youtube\.com$/i.test(u.hostname) && !/^youtu\.be$/i.test(u.hostname)) return null;
+  const l = u.searchParams.get('list');
+  return l && /^[\w-]{10,64}$/.test(l) && !/^RD/i.test(l) ? l : null;
+}
+function argsPlaylist(listeId) {
+  if (!/^[\w-]{10,64}$/.test(listeId || '')) throw new Error('playlist invalide');
+  return ['--ignore-config', '--flat-playlist', '--no-warnings', '--encoding', 'utf-8', '--playlist-end', String(MAX_PLAYLIST),
+    '--print', '%(id)s\t%(title)s', '--', 'https://www.youtube.com/playlist?list=' + listeId];
+}
+// Sortie de yt-dlp (« id<TAB>titre » par ligne) -> [{ id, titre }] ; les vidéos privées ou supprimées sont ignorées
+function lirePlaylist(sortie) {
+  const out = [], vus = new Set();
+  for (const l of String(sortie || '').split(/\r?\n/)) {
+    const [id, ...t] = l.split('\t'); const titre = t.join('\t').trim();
+    if (!/^[\w-]{11}$/.test(id || '') || vus.has(id) || /^\[(private|deleted) video\]$/i.test(titre)) continue;
+    vus.add(id); out.push({ id, titre: titre === 'NA' ? '' : titre });
+  }
+  return out;
+}
+
 // ---------- Lecture de ce que yt-dlp écrit ----------
 // Retourne { pct } pour une ligne de progression, { phase: 'conversion' } pour la fusion/conversion, sinon null.
 function lireLigne(ligne) {
@@ -192,6 +217,6 @@ function choixOutils(arch, releaseOs) {
 }
 
 module.exports = {
-  idVideo, urlVideo, FORMATS, argsYtdlp, lireLigne, messageErreur, peutVenirDuVieuxOutil,
+  idVideo, urlVideo, FORMATS, argsYtdlp, idPlaylist, argsPlaylist, lirePlaylist, MAX_PLAYLIST, lireLigne, messageErreur, peutVenirDuVieuxOutil,
   lireSommes, sha256Fichier, verifierFichier, verifierMd5, extraireDuZip, extraireToutDuZip, choixOutils
 };
