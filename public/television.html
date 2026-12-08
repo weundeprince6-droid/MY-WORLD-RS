@@ -2222,7 +2222,7 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
   </div>
 </dialog>
 <div id="mwAlertes" aria-live="polite"></div>
-<div id="mwTicker" hidden><span class="tk-label">⚽ PROGRAMME</span><div class="tk-view"><div class="tk-track" id="mwTickTrack"></div></div><button type="button" id="mwAlertBtn" title="Activer ou couper les alertes de but">🔔 Alertes de but</button><button type="button" id="mwTickClose" title="Masquer la bande">✕</button></div>
+<div id="mwTicker" hidden><span class="tk-label">⚽ PROGRAMME</span><div class="tk-view"><div class="tk-track" id="mwTickTrack"></div></div><button type="button" id="mwAlertBtn" title="Activer ou couper les alertes de but">🔔 Alertes matchs</button><button type="button" id="mwTickClose" title="Masquer la bande">✕</button></div>
 
 <div id="majBox" role="dialog" aria-modal="true" aria-labelledby="majTitre"><div class="maj-carte">
   <h3 id="majTitre">Mise à jour du lecteur</h3>
@@ -5419,11 +5419,25 @@ function renderResume() {
    go.addEventListener('click', () => { fin(); matchsTab?.click(); setTimeout(() => { if (m.link) matchsOuvrir(m); }, 500); }); x.addEventListener('click', fin);
    row.append(go, x); card.append(row); box.prepend(card); while (box.children.length > 4) box.lastChild.remove(); setTimeout(fin, 20000);
  }
+ function alerteDebut(m) { // le match vient de commencer
+   alerteBip();
+   try { if ('Notification' in window && Notification.permission === 'granted') new Notification('🟢 Le match commence !', { body: m.home + ' - ' + m.away + (m.league ? ' · ' + matchsFr(m.league) : '') }); } catch (e) {}
+   const box = $('mwAlertes'); if (!box) return;
+   const card = matchsEl('div', 'mw-goal', ''); card.append(matchsEl('div', 'g-t', '🟢 COUP D’ENVOI'));
+   const sc = matchsEl('div', 'g-s', ''); sc.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'; sc.append(logoEq(m.homeLogo, 38, m.home), matchsEl('em', '', 'vs'), logoEq(m.awayLogo, 38, m.away)); card.append(sc);
+   card.append(matchsEl('div', 'g-p', matchsNomAnglais(m.home) + ' - ' + matchsNomAnglais(m.away)));
+   if (m.league) card.append(matchsEl('div', 'g-l', matchsFr(m.league)));
+   const row = matchsEl('div', 'g-b', ''), go = matchsEl('button', '', '▶ Regarder'), x = matchsEl('button', 'x', 'Fermer'); go.type = x.type = 'button'; if (!m.link) go.hidden = true;
+   const fin = () => card.remove();
+   go.addEventListener('click', () => { fin(); matchsTab?.click(); setTimeout(() => { if (m.link) matchsOuvrir(m); }, 500); }); x.addEventListener('click', fin);
+   row.append(go, x); card.append(row); box.prepend(card); while (box.children.length > 4) box.lastChild.remove(); setTimeout(fin, 30000);
+ }
  function alerteAnalyser(liste) {
    const base = {}; for (const m of liste) base[alerteCle(m)] = { h: parseInt(m.homeGoals, 10) || 0, a: parseInt(m.awayGoals, 10) || 0, st: m.status };
    if (alerteBase && alerteActive()) {
      for (const m of liste) {
        const o = alerteBase[alerteCle(m)], n = base[alerteCle(m)]; if (!o || m.status !== 'live') continue;
+       if (o.st === 'upcoming') { alerteDebut(m); continue; } // à la dernière vérification il n'avait pas commencé
        if (n.h > o.h) alerteBut(m, 'home', o); else if (n.a > o.a) alerteBut(m, 'away', o);
      }
    }
@@ -5445,7 +5459,7 @@ function renderResume() {
    const un = () => { const f = document.createDocumentFragment(); for (const m of items) { const it = matchsEl('span', 'tk-item', ''); const l1 = logoEq(m.homeLogo, 22, m.home), l2 = logoEq(m.awayLogo, 22, m.away); if (m.status === 'live') { it.append(matchsEl('span', 'tk-live', '●'), l1, matchsEl('b', '', (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')), l2); if (m.minute) it.append(matchsEl('small', 'tk-min', m.minute)); } else { it.append(matchsEl('b', '', '⏰ ' + matchsHeureLocale(m.time, 'today')), l1, ' vs ', l2); } if (m.league) it.append('· ' + matchsFr(m.league)); if (m.channel) it.append('· 📺 ' + matchsFr(m.channel)); f.appendChild(it); } return f; };
    track.append(un(), un()); // contenu doublé : défilement sans coupure
    requestAnimationFrame(() => { const w = track.scrollWidth / 2; track.style.setProperty('--tk-dur', Math.max(30, Math.round(w / 70)) + 's'); });
-   $('mwAlertBtn').textContent = alerteActive() ? '🔔 Alertes de but : OUI' : '🔕 Alertes de but : NON';
+   $('mwAlertBtn').textContent = alerteActive() ? '🔔 Alertes matchs : OUI' : '🔕 Alertes matchs : NON';
    bandeDernier = Date.now();
  }
  async function alertePoll() {
@@ -5463,7 +5477,7 @@ function renderResume() {
  $('mwAlertBtn')?.addEventListener('click', () => {
    const on = !alerteActive(); try { localStorage.setItem(ALERTE_KEY, on ? '1' : '0'); } catch (e) {}
    if (on) { alerteBip(); try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
-   $('mwAlertBtn').textContent = on ? '🔔 Alertes de but : OUI' : '🔕 Alertes de but : NON';
+   $('mwAlertBtn').textContent = on ? '🔔 Alertes matchs : OUI' : '🔕 Alertes matchs : NON';
  });
  $('mwTickClose')?.addEventListener('click', () => { try { localStorage.setItem(BANDE_KEY, '1'); } catch (e) {} bandeRendre(); });
  window.mwHeureLocale = matchsHeureLocale; window.mwAlertePoll = alertePoll; window.mwFr = matchsFr; window.mwNom = matchsNomAnglais; // utilisé aussi par les tests
