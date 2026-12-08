@@ -4956,12 +4956,23 @@ function renderResume() {
    $('nowPlaying').textContent = current < 0 ? 'Aucun média' : items[current].name;
  });
  let matchsActive = false;
- let matchsRefreshTimer = null;
+ let matchsRefreshTimer = null, matchsTick = 0, matchsProchainsOccupe = false;
+ // Pendant un match : on ne remet à jour que les scores des autres matchs (colonne de gauche), vite et légèrement
+ async function matchsRafraichirProchains() {
+   if (matchsProchainsOccupe) return; matchsProchainsOccupe = true;
+   try {
+     const j = await matchsFetch('matches?day=today');
+     if (Array.isArray(j.matches) && matchsActive && matchsPane.classList.contains('vue-lecteur')) { matchsListeData = j.matches; matchsProchainsAfficher(); }
+   } catch (e) {} finally { matchsProchainsOccupe = false; }
+ }
  function matchsDemarrerSynchro() {
    clearInterval(matchsRefreshTimer);
    matchsRefreshTimer = setInterval(() => {
-     if (matchsActive && matchsJour === 'today' && document.visibilityState === 'visible' && !matchsPane.classList.contains('vue-lecteur') && aboLire()) matchsCharger();
-   }, 30000);
+     if (!matchsActive || matchsJour !== 'today' || document.visibilityState !== 'visible' || !aboLire()) return;
+     matchsTick++;
+     if (matchsPane.classList.contains('vue-lecteur')) matchsRafraichirProchains(); // toutes les 10 s
+     else if (matchsTick % 3 === 0) matchsCharger(); // liste complète toutes les 30 s
+   }, 10000);
  }
  function matchsArreterSynchro() { clearInterval(matchsRefreshTimer); matchsRefreshTimer = null; }
  function matchsShow() {
