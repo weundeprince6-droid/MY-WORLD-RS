@@ -2619,6 +2619,7 @@ function saveProg() {
 
 async function play(i) {
   if (i < 0 || i >= items.length) return;
+  if (ctxLecture && !ctxLecture.ordre.some((o) => o.key === items[i].key && o.path === items[i].path)) ctxLecture = null; // fichier choisi hors de la rubrique : on quitte la rubrique
   saveProg();
   const token = ++playToken;
   stopAll();
@@ -2681,10 +2682,13 @@ async function play(i) {
   updatePlayBtn();
 }
 
+let ctxLecture = null; // { ordre: [{key,path}] } : file de lecture limitée à la rubrique d'où l'on a lancé le fichier
 function nextIndex(dir) {
   // On reste dans le même type : après un audio, seulement des audios (jamais de vidéo ou de photo d'office)
   const typeCourant = items[current]?.type;
-  const pool = typeCourant === 'image' ? ordreImages() : visible().filter((i) => !typeCourant || items[i].type === typeCourant);
+  // Lancé depuis une rubrique (Séries, Films, Musique vidéo, Mes audios) : on ne lit que les fichiers de CETTE rubrique, dans son ordre
+  const poolRubrique = ctxLecture && typeCourant !== 'image' ? ctxLecture.ordre.map((o) => items.findIndex((x) => x.key === o.key && x.path === o.path)).filter((k) => k >= 0) : null;
+  const pool = poolRubrique && poolRubrique.length ? poolRubrique : typeCourant === 'image' ? ordreImages() : visible().filter((i) => !typeCourant || items[i].type === typeCourant);
   if (!pool.length) return -1;
   if (shuffle && pool.length > 1) { let r; do { r = pool[Math.floor(Math.random() * pool.length)]; } while (r === current); return r; }
   const pos = pool.indexOf(current);
@@ -2848,7 +2852,7 @@ function chargerFFmpeg() {
   return ffmpegPret;
 }
 // Application Windows : conversion par ffmpeg (AVI, WMV, FLV, MPG, HEVC, AC3, DTS…), résultat gardé en cache pour les lectures suivantes
-window.mwTest = { items: () => items, play: (i) => play(i), db: DB }; // points d'entrée pour les tests
+window.mwTest = { items: () => items, play: (i) => play(i), cur: () => current, next: (d) => next(d || 1), db: DB }; // points d'entrée pour les tests
 const cheminNatif = (it) => (it && it.handle && it.handle.__nat && it.handle.path) || (it && it.file && it.file._n && it.file._n.chemin) || '';
 // Fenêtre de suivi : installation du moteur de conversion, analyse et conversion (avec progression, vitesse, annulation)
 const convPanel = (() => {
@@ -4132,10 +4136,15 @@ function renderResume() {
        corps.append(l1, l2);
        if (reste) { const bar = document.createElement('span'); bar.className = 'mf-bar'; const f = document.createElement('i'); f.style.width = Math.min(100, Math.round(reste.t / reste.d * 100)) + '%'; bar.appendChild(f); corps.appendChild(bar); }
        b.append(badge, corps);
-       b.onclick = () => { let k = items.findIndex(x => x.key === it.key && x.path === it.path); if (k < 0) { items.push(it); regrouper(); k = items.indexOf(it); renderList(); persist(); } play(k); };
+       b.onclick = () => { let k = items.findIndex(x => x.key === it.key && x.path === it.path); if (k < 0) { items.push(it); regrouper(); k = items.indexOf(it); renderList(); persist(); } ctxLecture = { ordre: ordreCollection(c) }; play(k); };
        mesFilmsList.appendChild(b);
      });
    });
+ }
+ function ordreCollection(c) {
+   const o = [];
+   groupesCollection(c).forEach((g) => g.liste.slice().sort((a, b) => g.serie ? a.i.episode - b.i.episode : nomPropre(a.it.name).localeCompare(nomPropre(b.it.name), 'fr', { numeric: true })).forEach(({ it }) => o.push({ key: it.key, path: it.path })));
+   return o;
  }
  async function synchroniserMesFilms(demander = false, c = col()) {
    const actif = c === col(); const dire = (t) => { if (actif) mesFilmsStatus.textContent = t; };
