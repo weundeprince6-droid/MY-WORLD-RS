@@ -1732,6 +1732,7 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
         <button type="button" id="audioTab">Mes audios</button>
         <button type="button" id="tvDriveTab">Google Drive</button>
         <button type="button" id="youtubeTab">▶ YouTube</button>
+        <button type="button" id="matchsBarTab">⚽ Matchs en direct</button>
         <button type="button" id="webReaderTab">🌐 Actualités & Web</button>
         <button type="button" id="majTab" title="Télécharger et installer la dernière version">⬆ Mise à jour</button>
         <button type="button" id="spotifyTab">♫ Spotify</button>
@@ -3455,7 +3456,7 @@ $('tabs').onclick = (e) => {
   if (b.id === 'aboTab') { window.location.href = 'lecteur-pro-abonne.html'; return; }
   if (b.id === 'settingsTab') { window.location.href = 'lecteur-pro-parametres.html'; return; }
   if (b.id === 'offresTab') { window.location.href = 'lecteur-pro-offres.html'; return; }
-  if (b.id === 'tvDriveTab' || b.id === 'mesFilmsTab' || b.id === 'filmsTab' || b.id === 'musVidTab' || b.id === 'audioTab' || b.id === 'youtubeTab' || b.id === 'matchsTab' || b.id === 'fifaTab' || b.id === 'goalsTab' || b.id === 'tvTab' || b.id === 'majTab') return;
+  if (b.id === 'tvDriveTab' || b.id === 'mesFilmsTab' || b.id === 'filmsTab' || b.id === 'musVidTab' || b.id === 'audioTab' || b.id === 'youtubeTab' || b.id === 'matchsTab' || b.id === 'matchsBarTab' || b.id === 'fifaTab' || b.id === 'goalsTab' || b.id === 'tvTab' || b.id === 'majTab') return;
   if (typeof tvHide === 'function') tvHide();
   if (typeof tvDriveHide === 'function') tvDriveHide();
   if (typeof youtubeHide === 'function') youtubeHide();
@@ -4961,7 +4962,7 @@ function renderResume() {
  function matchsShow() {
    tvHide(); fifaHide(); tvDriveHide(); youtubeHide(); cacherOngletMesFilms();
    matchsActive = true; $('playlist').hidden = true; matchsPane.hidden = false;
-   $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === matchsTab));
+   $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === matchsTab || b.id === 'matchsBarTab'));
    setMode('matchs'); $('nowPlaying').textContent = '⚽ Matchs en direct'; updatePlayBtn(); matchsMontrerListe(); matchsDemarrerSynchro();
  }
  // Zone « Matchs en direct » : liste de matchs (lue sur Kooralive), puis lecteur vidéo seul, sans le site autour
@@ -5372,6 +5373,7 @@ function renderResume() {
    if (!tvDriveActive && mesFilmsPane.hidden && youtubePane.hidden) $('playlist').hidden = false;
  }
  matchsTab?.addEventListener('click', matchsShow);
+ $('matchsBarTab')?.addEventListener('click', matchsShow);
  $('matchsToTv')?.addEventListener('click', () => { tvShow(); });
  $('matchsBack')?.addEventListener('click', () => {
    matchsHide(); $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
