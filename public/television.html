@@ -1684,6 +1684,18 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
 #convPanel .cp-btns:empty{display:none}
 #convPanel .cp-btns button{padding:10px 16px;border-radius:10px;border:1px solid #354258;background:#131d2b;color:#fff;font-weight:700;cursor:pointer}
 #convPanel .cp-btns button.prim{background:linear-gradient(135deg,#1479b8,#0d5d94);border-color:transparent}
+
+#majBox{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
+#majBox.open{display:flex}
+#majBox .maj-carte{background:#1b1f2a;color:#fff;border:1px solid #3a4157;border-radius:12px;padding:18px;width:min(420px,100%);display:grid;gap:10px;font-size:14px}
+#majBox h3{margin:0;font-size:17px}
+#majBox .maj-barre{height:10px;background:#2b3142;border-radius:6px;overflow:hidden}
+#majBox .maj-barre i{display:block;height:100%;width:0;background:#4fc3f7;transition:width .2s}
+#majBox .maj-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#majBox button{padding:9px 14px;border-radius:8px;border:1px solid #4a5270;background:#262c3c;color:#fff;cursor:pointer;font-size:14px}
+#majBox button.maj-go{background:#1e88e5;border-color:#1e88e5}
+#majBox button:disabled{opacity:.5;cursor:default}
+#majTab.maj-dispo{background:#1e88e5;color:#fff}
 </style>
 
 
@@ -1721,6 +1733,7 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
         <button type="button" id="tvDriveTab">Google Drive</button>
         <button type="button" id="youtubeTab">▶ YouTube</button>
         <button type="button" id="webReaderTab">🌐 Actualités & Web</button>
+        <button type="button" id="majTab" title="Télécharger et installer la dernière version">⬆ Mise à jour</button>
         <button type="button" id="spotifyTab">♫ Spotify</button>
         <button type="button" id="tvTab">📺 TV</button>
         <button type="button" id="radioTab">📻 RADIO</button>
@@ -2210,6 +2223,13 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
 </dialog>
 <div id="mwAlertes" aria-live="polite"></div>
 <div id="mwTicker" hidden><span class="tk-label">⚽ PROGRAMME</span><div class="tk-view"><div class="tk-track" id="mwTickTrack"></div></div><button type="button" id="mwAlertBtn" title="Activer ou couper les alertes de but">🔔 Alertes de but</button><button type="button" id="mwTickClose" title="Masquer la bande">✕</button></div>
+
+<div id="majBox" role="dialog" aria-modal="true" aria-labelledby="majTitre"><div class="maj-carte">
+  <h3 id="majTitre">Mise à jour du lecteur</h3>
+  <div id="majTexte">Vérification…</div>
+  <div class="maj-barre" id="majBarre" hidden><i id="majProg"></i></div>
+  <div class="maj-act"><button type="button" id="majFermer">Fermer</button><button type="button" class="maj-go" id="majGo" hidden>Télécharger et installer</button></div>
+</div></div>
 <script>
 (() => {
 'use strict';
@@ -3431,7 +3451,7 @@ $('tabs').onclick = (e) => {
   if (b.id === 'aboTab') { window.location.href = 'lecteur-pro-abonne.html'; return; }
   if (b.id === 'settingsTab') { window.location.href = 'lecteur-pro-parametres.html'; return; }
   if (b.id === 'offresTab') { window.location.href = 'lecteur-pro-offres.html'; return; }
-  if (b.id === 'tvDriveTab' || b.id === 'mesFilmsTab' || b.id === 'filmsTab' || b.id === 'musVidTab' || b.id === 'audioTab' || b.id === 'youtubeTab' || b.id === 'matchsTab' || b.id === 'fifaTab' || b.id === 'goalsTab' || b.id === 'tvTab') return;
+  if (b.id === 'tvDriveTab' || b.id === 'mesFilmsTab' || b.id === 'filmsTab' || b.id === 'musVidTab' || b.id === 'audioTab' || b.id === 'youtubeTab' || b.id === 'matchsTab' || b.id === 'fifaTab' || b.id === 'goalsTab' || b.id === 'tvTab' || b.id === 'majTab') return;
   if (typeof tvHide === 'function') tvHide();
   if (typeof tvDriveHide === 'function') tvDriveHide();
   if (typeof youtubeHide === 'function') youtubeHide();
@@ -5471,6 +5491,52 @@ function renderResume() {
  spotifyStatus('Ouverture de Spotify… Choisissez le compte autorisé dans la fenêtre Spotify.');window.location.assign(adresse);}catch(e){spotifyStatus('Connexion impossible : '+e.message);}}
  function spotifySaveToken(d){spotifyAccessToken=d.access_token||'';spotifyTokenExpiry=Date.now()+Number(d.expires_in||3600)*1000-60000;if(d.refresh_token)spotifyRefreshToken=d.refresh_token;try{sessionStorage.setItem(spotifyTokenStore,JSON.stringify({access_token:spotifyAccessToken,expires_at:spotifyTokenExpiry,refresh_token:spotifyRefreshToken}));}catch(_){}const l=$('spotifyAccountState');if(l)l.textContent=spotifyAccessToken?'Connecté à Spotify':'Connexion nécessaire';}
  function spotifyRestoreToken(){try{const d=JSON.parse(sessionStorage.getItem(spotifyTokenStore)||'null');if(d){spotifyAccessToken=d.access_token||'';spotifyTokenExpiry=d.expires_at||0;spotifyRefreshToken=d.refresh_token||'';}}catch(_){}const l=$('spotifyAccountState');if(l)l.textContent=spotifyAccessToken?'Session Spotify retrouvée':'Connexion nécessaire pour rechercher le catalogue';}
+
+ // ----- Mise à jour du lecteur (application Windows : téléchargement + installation automatiques ; navigateur : lien de téléchargement) -----
+ (function(){
+ const DEPOT='weundeprince6-droid/MY-WORLD-RS',box=$('majBox'),txt=$('majTexte'),barre=$('majBarre'),prog=$('majProg'),go=$('majGo'),tab=$('majTab');
+ let derniere=null,actuel=0,infoApp=null,occupe=false;
+ const app=window.mwrsMaj;
+ async function verifier(){
+ const r=await fetch('https://api.github.com/repos/'+DEPOT+'/releases?per_page=30',{cache:'no-store'});
+ if(!r.ok)throw Error('Impossible de joindre GitHub ('+r.status+').');
+ let best=null;(await r.json()).forEach(x=>{const m=/^lecteur-pro-v(\d+)$/.exec(x.tag_name||'');if(m&&!x.draft&&(!best||+m[1]>best.n))best={n:+m[1],assets:x.assets||[],url:x.html_url};});
+ if(!best)throw Error('Aucune version publiée trouvée.');return best;}
+ const lien=(b,arch)=>{const a=b.assets.find(x=>x.name==='Lecteur-Pro-Installation-'+arch+'.exe');return a&&a.browser_download_url;};
+ async function ouvrir(silencieux){
+ if(!silencieux){box.classList.add('open');txt.textContent='Vérification de la dernière version…';barre.hidden=true;go.hidden=true;}
+ try{
+ if(app&&!infoApp)infoApp=await app.info();
+ actuel=infoApp?infoApp.numero:0;derniere=await verifier();
+ const dispo=derniere.n>actuel;tab.classList.toggle('maj-dispo',!!(app&&dispo));
+ if(app&&dispo)tab.textContent='⬆ Mise à jour v'+derniere.n;
+ if(silencieux)return;
+ if(app){
+ if(!actuel){txt.textContent='Dernière version publiée : v'+derniere.n+'. La version installée n’indique pas son numéro ; vous pouvez réinstaller la dernière.';go.hidden=false;go.textContent='Télécharger et installer';}
+ else if(dispo){txt.textContent='Nouvelle version disponible : v'+derniere.n+' (vous avez la v'+actuel+'). L’installation est automatique : le lecteur se ferme, se met à jour puis se relance.';go.hidden=false;go.textContent='Télécharger et installer v'+derniere.n;}
+ else{txt.textContent='Votre lecteur est à jour (v'+actuel+').';}
+ }else{
+ const u=lien(derniere,'x64'),u32=lien(derniere,'ia32');
+ txt.innerHTML='Dernière version de l’application Windows : <b>v'+derniere.n+'</b>.<br>'+(u?'<a href="'+u+'" style="color:#4fc3f7">Télécharger (Windows 64 bits)</a>':'')+(u32?'<br><a href="'+u32+'" style="color:#4fc3f7">Télécharger (Windows 32 bits)</a>':'')+'<br><small>Dans un navigateur, le lecteur se met à jour tout seul : actualisez la page (Ctrl + Maj + R).</small>';
+ }
+ }catch(e){if(!silencieux)txt.textContent='Vérification impossible : '+e.message+' Vérifiez votre connexion Internet.';}
+ }
+ go.onclick=async()=>{
+ if(occupe||!derniere||!app)return;const u=lien(derniere,infoApp.arch);
+ if(!u){txt.textContent='Installateur introuvable dans la version v'+derniere.n+'.';return;}
+ occupe=true;go.disabled=true;barre.hidden=false;prog.style.width='0';txt.textContent='Téléchargement de la v'+derniere.n+'…';
+ const off=app.ecouter(m=>{
+ if(m.etat==='telechargement'&&m.total){const p=Math.round(m.recu*100/m.total);prog.style.width=p+'%';txt.textContent='Téléchargement de la v'+derniere.n+'… '+p+' % ('+(m.recu/1048576).toFixed(0)+' / '+(m.total/1048576).toFixed(0)+' Mo)';}
+ if(m.etat==='installation'){prog.style.width='100%';txt.textContent='Installation en cours : le lecteur va se fermer puis se relancer.';}});
+ const r=await app.installer(u);off();occupe=false;go.disabled=false;
+ if(r&&r.erreur){txt.textContent='Échec : '+r.erreur+' Réessayez.';}
+ };
+ tab.onclick=()=>ouvrir(false);
+ $('majFermer').onclick=()=>box.classList.remove('open');
+ box.addEventListener('click',e=>{if(e.target===box&&!occupe)box.classList.remove('open');});
+ if(app)setTimeout(()=>ouvrir(true),4000);
+ window.mwMaj={ouvrir};
+ })();
  async function spotifyExchangeCode(code){const verifier=sessionStorage.getItem('mwrs_spotify_verifier');if(!verifier)throw Error('Code PKCE absent. Recommencez la connexion Spotify.');const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:SPOTIFY_CLIENT_ID,grant_type:'authorization_code',code,redirect_uri:SPOTIFY_REDIRECT_URI,code_verifier:verifier})}),d=await r.json();if(!r.ok)throw Error(d.error_description||d.error||'Échange du code refusé');sessionStorage.removeItem('mwrs_spotify_verifier');spotifySaveToken(d);}
  async function spotifyRefreshAccessToken(){if(!spotifyRefreshToken)throw Error('Session expirée. Reconnectez votre compte Spotify.');const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:SPOTIFY_CLIENT_ID,grant_type:'refresh_token',refresh_token:spotifyRefreshToken})}),d=await r.json();if(!r.ok)throw Error(d.error_description||d.error||'Renouvellement du jeton refusé');spotifySaveToken(d);}
  async function spotifyEnsureToken(){if(spotifyAccessToken&&Date.now()<spotifyTokenExpiry)return spotifyAccessToken;if(spotifyRefreshToken){await spotifyRefreshAccessToken();return spotifyAccessToken;}throw Error('Cliquez d’abord sur « Se connecter à Spotify ».');}

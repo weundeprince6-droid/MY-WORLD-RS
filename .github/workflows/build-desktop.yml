@@ -30,6 +30,7 @@ jobs:
         run: |
           cp public/television.html desktop/television.html
           cp public/icone-512.png desktop/icon.png
+          echo '{"numero":${{ github.run_number }}}' > desktop/build.json
       - name: Installer et construire
         shell: bash
         working-directory: desktop

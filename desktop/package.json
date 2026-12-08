@@ -24,6 +24,7 @@
       "conversion.js",
       "television.html",
       "icon.png",
+      "build.json",
       "package.json"
     ],
     "directories": {
