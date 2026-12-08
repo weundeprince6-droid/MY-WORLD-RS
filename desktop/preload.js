@@ -190,3 +190,8 @@ window.mwrsConversion = {
 
 // Connexion Spotify dans une fenêtre à part (le lecteur ne quitte jamais sa page)
 window.mwrsSpotify = { auth: (url) => inv('nat:spotify-auth', url) };
+
+// Mise à jour automatique : la page demande la version installée puis lance le téléchargement + l'installation de la dernière
+const ecouteursMaj = new Set();
+ipcRenderer.on('nat:maj-event', (_e, m) => { for (const f of [...ecouteursMaj]) { try { f(m); } catch (err) {} } });
+window.mwrsMaj = { info: () => inv('nat:maj-info'), installer: (url) => inv('nat:maj-installer', url), ecouter: (f) => { ecouteursMaj.add(f); return () => ecouteursMaj.delete(f); } };

@@ -209,6 +209,32 @@ function configurerPont() {
     catch (err) { const m = String((err && err.message) || err); envoyer({ etat: registreFf.annule ? 'annule' : 'erreur', texte: m }); return { erreur: m }; }
   });
   ipcMain.handle('nat:conv-annuler', async (e, chemin) => { if (!sur(e)) return; if (chemin === '__outils') arreterInstallFf(); else arreterConversion(chemin); });
+  // Mise à jour : numéro de version installée (écrit à la fabrication) et installation automatique de la dernière version publiée
+  ipcMain.handle('nat:maj-info', async (e) => {
+    if (!sur(e)) return null;
+    let numero = 0; try { numero = parseInt(JSON.parse(fs.readFileSync(path.join(__dirname, 'build.json'), 'utf8')).numero, 10) || 0; } catch (err) {}
+    return { numero, arch: process.arch === 'x64' ? 'x64' : 'ia32' };
+  });
+  ipcMain.handle('nat:maj-installer', async (e, url) => {
+    if (!sur(e)) return { erreur: 'refusé' };
+    const arch = process.arch === 'x64' ? 'x64' : 'ia32';
+    const attendu = new RegExp('^https://github\\.com/weundeprince6-droid/MY-WORLD-RS/releases/download/lecteur-pro-v\\d+/Lecteur-Pro-Installation-' + arch + '\\.exe$');
+    if (typeof url !== 'string' || !attendu.test(url)) return { erreur: 'Adresse de mise à jour refusée.' };
+    const emettre = (m) => { try { e.sender.send('nat:maj-event', m); } catch (err) {} };
+    try {
+      const dossier = path.join(os.tmpdir(), 'lecteur-pro-maj'); fs.mkdirSync(dossier, { recursive: true });
+      const exe = path.join(dossier, 'Lecteur-Pro-Installation-' + arch + '.exe'), part = exe + '.part';
+      supprimerSilencieux(part); supprimerSilencieux(exe);
+      let dernier = 0;
+      await telechargerFichier(url, part, (recu, total) => { if (Date.now() - dernier > 250) { dernier = Date.now(); emettre({ etat: 'telechargement', recu, total }); } });
+      if (fs.statSync(part).size < 1e6) throw new Error('Fichier téléchargé incomplet.');
+      fs.renameSync(part, exe);
+      emettre({ etat: 'installation' });
+      const enfant = spawn(exe, [], { detached: true, stdio: 'ignore' }); enfant.unref();
+      setTimeout(() => app.quit(), 1500);
+      return { ok: true };
+    } catch (err) { return { erreur: String((err && err.message) || err).slice(0, 200) }; }
+  });
   ipcMain.handle('nat:dl-show', async (e, p) => { if (sur(e) && estAutorise(p) && fs.existsSync(p)) shell.showItemInFolder(p); });
 }
 
