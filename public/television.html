@@ -1696,6 +1696,11 @@ body[data-mode="video"] #btnPlay,body[data-mode="audio"] #btnPlay{width:64px!imp
 #majBox button.maj-go{background:#1e88e5;border-color:#1e88e5}
 #majBox button:disabled{opacity:.5;cursor:default}
 #majTab.maj-dispo{background:#1e88e5;color:#fff}
+
+/* Lecture d'un match : le moins de travail possible autour du flux vidéo (PC modestes, connexion lente) */
+body.match-lecture #mwTicker,body.match-lecture #mwAlertes .mw-goal::before{display:none!important}
+body.match-lecture:not(.tv-fullscreen) *:not(iframe){animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
+body.match-lecture #viz,body.match-lecture canvas{display:none!important}
 </style>
 
 
@@ -3513,7 +3518,7 @@ function lecteurRetour() {
     const ext = o && !['mesFilmsPane', 'tvDrivePane'].some(navVisible); // rubrique extérieure (TV, matchs, radio…) : le fichier local se met en pause
     if (ext && !autres) pauseLocale(); autres = ext;
   };
-  setInterval(maj, 300); document.addEventListener('click', () => setTimeout(maj, 60), true);
+  setInterval(() => { if (!document.hidden) maj(); }, 500); document.addEventListener('click', () => setTimeout(maj, 60), true);
   window.addEventListener('popstate', () => { if (navPeutRetour()) { lecteurRetour(); setTimeout(maj, 60); } });
   window.addEventListener('keydown', (e) => {
     const t = e.target, saisie = t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && e.key !== 'Escape';
@@ -4955,7 +4960,7 @@ function renderResume() {
  function matchsDemarrerSynchro() {
    clearInterval(matchsRefreshTimer);
    matchsRefreshTimer = setInterval(() => {
-     if (matchsActive && matchsJour === 'today' && document.visibilityState === 'visible' && aboLire()) matchsCharger();
+     if (matchsActive && matchsJour === 'today' && document.visibilityState === 'visible' && !matchsPane.classList.contains('vue-lecteur') && aboLire()) matchsCharger();
    }, 30000);
  }
  function matchsArreterSynchro() { clearInterval(matchsRefreshTimer); matchsRefreshTimer = null; }
@@ -5021,6 +5026,7 @@ function renderResume() {
  function matchsVue(v) {
    if (v !== 'site') { matchsBasketActive = false; clearInterval(matchsBasketTimer); matchsBasketTimer = null; }
    matchsPane.classList.remove('vue-liste', 'vue-lecteur', 'vue-site'); matchsPane.classList.add('vue-' + v);
+   document.body.classList.toggle('match-lecture', v === 'lecteur'); // lecture d'un match : on coupe tout ce qui consomme pour laisser la machine au flux vidéo
    if (v !== 'lecteur') { mpFrame.src = 'about:blank'; $('matchsMsg').hidden = true; }
    if (v !== 'site' && matchsFrame.src) matchsFrame.removeAttribute('src');
  }
@@ -5328,6 +5334,7 @@ function renderResume() {
    $('mpServers').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.n === n));
  }
  async function matchsOuvrir(m) {
+   try { pauseLocale(); } catch (e) {}
    matchsCourant = m; matchsInfo = null; matchsProchainsAfficher(); matchsVue('lecteur');
    const titre = matchsNomAnglais(m.home, m.homeLogo) + ' – ' + matchsNomAnglais(m.away, m.awayLogo); $('mpTitle').textContent = titre; $('mpTitle').dir = 'auto'; { const t = $('mpTitle'); if (m.homeLogo || m.awayLogo) { t.replaceChildren(logoEq(m.homeLogo, 26, m.home), ' – ', logoEq(m.awayLogo, 26, m.away)); t.style.display = 'inline-flex'; t.style.alignItems = 'center'; t.style.gap = '8px'; } } $('nowPlaying').textContent = '⚽ ' + titre;
    $('mpServers').replaceChildren();
@@ -5454,6 +5461,7 @@ function renderResume() {
  }
  function bandeRendre() {
    const bar = $('mwTicker'), track = $('mwTickTrack'); if (!bar || !track) return;
+   if (document.body.classList.contains('match-lecture')) return; // un match est en cours de lecture : on ne touche pas à la bande
    const ok = aboLire() && !bandeMasquee(); document.body.classList.toggle('has-ticker', !!ok && alerteDonnees.some(m => m.status !== 'finished')); 
    const items = [...alerteDonnees.filter(m => m.status === 'live' && bandeDuJour(m)), ...alerteDonnees.filter(m => m.status === 'upcoming' && bandeDuJour(m)).sort((a, b) => (matchsInstant(a.time, 'today') ?? 9e15) - (matchsInstant(b.time, 'today') ?? 9e15))];
    if (!ok || !items.length) { bar.hidden = true; document.body.classList.remove('has-ticker'); return; }
@@ -6304,7 +6312,7 @@ $('mwrsPlaybackResume').addEventListener('click',playbackDockResume);
 $('mwrsPlaybackClose').addEventListener('click',playbackDockClose);
 for(const m of [audio,video]){m.addEventListener('play',playbackDockRefresh);m.addEventListener('pause',playbackDockRefresh);}
 $('tabs')?.addEventListener('click',()=>setTimeout(playbackDockRefresh,0));
-setInterval(playbackDockRefresh,1200);
+setInterval(()=>{if(!document.hidden)playbackDockRefresh();},1500);
 
 })();
 
