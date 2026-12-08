@@ -615,13 +615,13 @@ function creerFenetre() {
   fenetre.webContents.setUserAgent(UA);
   activerSonAuto(fenetre.webContents);
 
-  // Liens externes (Spotify, sites de chaînes…) : dans le navigateur habituel, pas dans la fenêtre du lecteur
-  fenetre.webContents.setWindowOpenHandler(({ url, referrer }) => {
-    // Les fenêtres déclenchées par les lecteurs de matchs restent bloquées :
-    // elles ne doivent jamais envoyer l'utilisateur vers son navigateur externe.
-    const source = String(referrer && referrer.url || '');
-    const depuisMatch = /(^|\\.)((kooralive\\.la)|(pinkshooters\\.com)|(shootinggames1\\.com))([/:?#]|$)/i.test(source);
-    if (/^https?:/i.test(url) && !depuisMatch) shell.openExternal(url);
+  // Aucun lien ne sort vers le navigateur habituel : les pages du lecteur s'ouvrent dans la fenêtre, tout le reste est bloqué
+  fenetre.webContents.setWindowOpenHandler(({ url }) => {
+    if (estNotrePage(url)) { setTimeout(() => { try { fenetre.loadURL(url); } catch (e) {} }, 0); return { action: 'deny' }; }
+    // Site extérieur (publicité, lien externe) : bloqué, avec un petit message dans le lecteur
+    try {
+      fenetre.webContents.executeJavaScript("(function(){var d=document.createElement('div');d.textContent='Ouverture d’un site externe bloquée.';d.style.cssText='position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:2147483647;background:rgba(20,24,34,.95);color:#fff;padding:9px 16px;border-radius:999px;font:600 13px system-ui;border:1px solid #3a4157';document.body.appendChild(d);setTimeout(function(){d.remove()},2500);})()").catch(() => {});
+    } catch (e) {}
     return { action: 'deny' };
   });
   // Un fichier lâché sur la fenêtre ne doit jamais faire quitter le lecteur
