@@ -565,6 +565,12 @@ function configurerPermissions() {
   ses.setUserAgent(UA);
   // Matchs en direct : le lecteur vidéo (shootinggames1.com) refuse les pages qui l'affichent depuis une autre adresse
   // (« Access Denied »). Dans l'application, on envoie la même provenance que sur le site d'origine du match.
+  // Publicités : les régies connues sont bloquées partout (fenêtres surgissantes, redirections, bannières des lecteurs de matchs)
+  const PUBS = /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.[a-z.]+|popads\.net|popcash\.net|propellerads\.com|propu\.sh|exoclick\.com|exosrv\.com|juicyads\.com|trafficjunky\.net|clickadu\.com|hilltopads\.net|adcash\.com|adsterra\.com|highperformanceformat\.com|profitablecpmrate\.com|profitablegatecpm\.com|effectivegatecpm\.com|onclickads\.net|onclkds\.com|monetag\.com|a-ads\.com|adnxs\.com|taboola\.com|outbrain\.com|mgid\.com|revcontent\.com|pushnami\.com|pushwhy\.com|richpush\.co|clickaine\.com|tsyndicate\.com|syndication\.exoclick\.com|ad-maven\.com|admaven\.com|bidvertiser\.com|zeroredirect\d*\.com|acscdn\.com|go\.oclasrv\.com|oclaserver\.com|realsrv\.com|rtmark\.net|yllix\.com|ylx-\d+\.com|adskeeper\.com|adspyglass\.com|dolohen\.com|cdn4ads\.com|2mdn\.net|serving-sys\.com|smartadserver\.com|criteo\.com|rubiconproject\.com|pubmatic\.com|openx\.net|casalemedia\.com|amazon-adsystem\.com)$/i;
+  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, rappel) => {
+    let h = ''; try { h = new URL(details.url).hostname; } catch (e) {}
+    rappel({ cancel: PUBS.test(h) });
+  });
   const HOTES_LECTEUR = ['*://*.shootinggames1.com/*', '*://*.pinkshooters.com/*'];
   ses.webRequest.onBeforeSendHeaders({ urls: HOTES_LECTEUR }, (details, rappel) => {
     const h = { ...details.requestHeaders };
