@@ -2607,7 +2607,7 @@ function stopAll() {
 
 function saveProg() {
   const it = items[current], m = activeMedia();
-  if (!it || !m || !m.getAttribute('src')) return;
+  if (!it || !m || !m.getAttribute('src') || (it.apercu && !it.converti)) return;
   const d = m.duration, t = m.currentTime;
   if (!isFinite(d) || d < 1) return;
   lastSave = Date.now();
@@ -2796,6 +2796,7 @@ function updatePlayBtn() {
 
 function onEnded() {
   const it = items[current];
+  if (it && it.apercu && !it.converti && it.rechargerApercu) { it.rechargerApercu(); return; } // fin de la partie déjà convertie, pas de la vidéo
   if (it) { prog[it.key] = { done: 1, u: Date.now() }; flushProg(); renderList(); }
   if (stopAfter) { stopAfter = false; $('sleep').value = '0'; osd('Arrêt programmé'); updatePlayBtn(); return; }
   if (repeat === 'one') { const m = activeMedia(); m.currentTime = 0; m.play(); return; }
@@ -2884,6 +2885,24 @@ const convPanel = (() => {
   };
 })();
 const fmtOctets = (b) => b >= 1e9 ? (b / 1073741824).toFixed(2) + ' Go' : (b / 1048576).toFixed(b >= 1e8 ? 0 : 1) + ' Mo';
+// Lecture de la partie déjà convertie : le fichier grandit pendant la lecture ; quand on arrive au bout de ce qui existe, on le recharge à la même position
+function demarrerApercu(it, partiel) {
+  const M = window.mwrsConversion, media = it.type === 'audio' ? audio : video;
+  it.apercu = true; it.apercuChemin = partiel;
+  releaseUrl(); curUrl = M.url(partiel); media.src = curUrl; media.defaultPlaybackRate = media.playbackRate = speed;
+  $('nowPlaying').textContent = it.name; document.title = it.name + ' — Lecteur Pro';
+  media.play().catch(() => {}); updatePlayBtn();
+  it.rechargerApercu = () => {
+    if (!it.apercu || it.converti || items[current] !== it) return;
+    const t = media.currentTime;
+    releaseUrl(); curUrl = M.url(it.apercuChemin) + '?r=' + Date.now(); media.src = curUrl; media.defaultPlaybackRate = media.playbackRate = speed;
+    media.addEventListener('loadedmetadata', () => {
+      try { media.currentTime = t; } catch (e) {}
+      if (isFinite(media.duration) && media.duration - t < 1.5 && !it.converti) { osd('Conversion en cours : mise en mémoire tampon…'); setTimeout(() => it.rechargerApercu && it.rechargerApercu(), 2500); return; }
+      media.play().catch(() => {}); updatePlayBtn();
+    }, { once: true });
+  };
+}
 function convertirNatif(it, base, chemin, o) {
   o = o || {};
   const M = window.mwrsConversion, media = it.type === 'audio' ? audio : video;
@@ -2927,11 +2946,14 @@ function convertirNatif(it, base, chemin, o) {
       if (m.cle !== chemin && m.cle !== '__outils') return;
       if (annule && m.etat !== 'annule') return;
       if (m.etat === 'outils') { if (!o.discret) montrerOutils(m); }
-      else if (m.etat === 'analyse') { if (!o.discret) convPanel.show({ titre, texte: 'Analyse du fichier…', pct: null, btns: [{ label: 'Annuler', fn: annuler }] }); info('analyse du fichier…'); }
+      else if (m.etat === 'analyse') { convPanel.hide(); info('analyse du fichier…'); }
       else if (m.etat === 'conversion') {
+        if (it.converti) return; // événement tardif : le fichier final est déjà prêt
         const pct = m.pct || 0, remux = m.mode === 'remux';
-        if (!o.discret) convPanel.show({ titre, texte: (remux ? 'Préparation du fichier' : 'Conversion de la vidéo et du son') + ' : ' + it.name, pct, detail: pct + ' %' + (remux ? ' — opération rapide' : ' — peut prendre quelques minutes, le résultat sera gardé'), btns: [{ label: 'Annuler', fn: annuler }] });
-        info((remux ? 'préparation du fichier' : 'conversion') + '… ' + pct + ' %');
+        convPanel.hide(); // plus de boîte de dialogue : la lecture démarre dès que le début est converti
+        if (m.partiel) it.apercuChemin = m.partiel;
+        if (!o.discret && m.partiel && (m.sec || 0) >= 6 && !it.apercu && items[current] === it) demarrerApercu(it, m.partiel);
+        info((it.apercu ? 'lecture pendant la conversion… ' : (remux ? 'préparation du fichier' : 'conversion') + '… ') + pct + ' %');
       }
       else if (m.etat === 'inutile') { it.convVerifie = true; convPanel.hide(); fin(false); }
       else if (m.etat === 'annule') { convPanel.hide(); fin(false); }
@@ -2939,7 +2961,8 @@ function convertirNatif(it, base, chemin, o) {
       else if (m.etat === 'fin') {
         it.converti = true; it.error = false; it.convChemin = m.chemin;
         if (items[current] === it) {
-          const reprise = o.discret && !media.paused ? media.currentTime : (prog[it.key] && !prog[it.key].done && prog[it.key].t > 5 ? prog[it.key].t : 0);
+          const reprise = it.apercu || (o.discret && !media.paused) ? media.currentTime : (prog[it.key] && !prog[it.key].done && prog[it.key].t > 5 ? prog[it.key].t : 0);
+          it.apercu = false;
           releaseUrl(); curUrl = M.url(m.chemin); media.src = curUrl; media.defaultPlaybackRate = media.playbackRate = speed;
           if (reprise) media.addEventListener('loadedmetadata', () => { try { media.currentTime = reprise; } catch (e) {} }, { once: true });
           $('nowPlaying').textContent = it.name; document.title = it.name + ' — Lecteur Pro';
