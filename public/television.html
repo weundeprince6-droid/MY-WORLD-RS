@@ -404,6 +404,7 @@ body:not([data-mode="fifa"]) #viewer #fifaPane{display:none!important}
 .group{display:flex;align-items:center;gap:8px}
 #volume{width:100px}
 #stage:fullscreen #titleBar,#stage:fullscreen #controls{position:absolute;left:0;right:0;z-index:10;transition:opacity .25s}
+#stage:fullscreen #mediaHead,:fullscreen #mediaHead,body.mw-plein #mediaHead{display:none!important}
 #stage:fullscreen #titleBar{top:0;background:linear-gradient(rgba(0,0,0,.75),transparent);border:none;color:#fff}
 #stage:fullscreen #controls{bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.85));color:#fff}
 #stage.idle #titleBar,#stage.idle #controls{opacity:0;pointer-events:none}
