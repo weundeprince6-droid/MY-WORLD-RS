@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const { pipeline } = require('stream/promises');
 const TL = require('./telechargement.js');
-const { planConversion, argsConversion } = require('./conversion.js');
+const { planConversion, argsConversion, argsFinalisation } = require('./conversion.js');
 
 const ORIGINE = 'https://weundeprince6-droid.github.io';
 const URL_EN_LIGNE = ORIGINE + '/MY-WORLD-RS/television.html';
@@ -425,23 +425,36 @@ async function convertirPourLecture(chemin, type, force, emettre) {
     if (plan.sortie === 'mp4' ? !plan.v : !plan.a) throw new Error('aucune piste lisible dans ce fichier');
     const partiel = path.join(dossierConv(), cle + '.partial.' + sortieExt);
     supprimerSilencieux(partiel);
+    const progressif = plan.sortie === 'mp4'; // la vidéo peut être lue pendant qu'elle se convertit
     emettre({ etat: 'conversion', pct: 0, mode: plan.vOk && (plan.aOk || !plan.a) ? 'remux' : 'transcodage' });
     await new Promise((resolve, reject) => {
-      const enfant = spawn(cheminFfmpeg(), argsConversion(plan, chemin, partiel), { windowsHide: true });
+      const enfant = spawn(cheminFfmpeg(), argsConversion(plan, chemin, partiel, progressif), { windowsHide: true });
       conversions.get(chemin).enfant = enfant;
       let tampon = '', derniere = 0, journal = '';
       enfant.stdout.on('data', (d) => {
         tampon += d.toString(); const lignes = tampon.split(/\r?\n/); tampon = lignes.pop();
         for (const l of lignes) {
           const m = /^out_time_(?:us|ms)=(\d+)/.exec(l);
-          if (m && plan.duree && Date.now() - derniere > 400) { derniere = Date.now(); emettre({ etat: 'conversion', pct: Math.min(99, Math.round(parseInt(m[1], 10) / 1e6 / plan.duree * 100)) }); }
+          if (m && plan.duree && Date.now() - derniere > 400) {
+            derniere = Date.now(); const sec = parseInt(m[1], 10) / 1e6;
+            emettre({ etat: 'conversion', pct: Math.min(99, Math.round(sec / plan.duree * 100)), sec: Math.floor(sec), ...(progressif ? { partiel } : {}) });
+          }
         }
       });
       enfant.stderr.on('data', (d) => { journal = (journal + d.toString()).slice(-2000); });
       enfant.on('error', reject);
       enfant.on('close', (code) => (code === 0 ? resolve() : reject(new Error(conversions.get(chemin).annule ? 'annulé' : (journal.split(/\r?\n/).filter((x) => /error|invalid|not supported|could not|unsupported/i.test(x)).pop() || 'ffmpeg code ' + code)))));
     });
-    fs.renameSync(partiel, final);
+    if (progressif) { // fichier fragmenté -> MP4 classique (copie rapide), le fragmenté reste lisible jusqu'au changement
+      const fini = final + '.tmp.mp4';
+      await new Promise((resolve, reject) => {
+        const f = spawn(cheminFfmpeg(), argsFinalisation(partiel, fini), { windowsHide: true });
+        conversions.get(chemin).enfant = f;
+        f.on('error', reject); f.on('close', (code) => (code === 0 ? resolve() : reject(new Error('finalisation impossible'))));
+      });
+      fs.renameSync(fini, final);
+      setTimeout(() => supprimerSilencieux(partiel), 60000);
+    } else fs.renameSync(partiel, final);
     elaguerConversions(final);
     emettre({ etat: 'fin', chemin: final });
   } catch (err) {
