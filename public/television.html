@@ -5605,7 +5605,7 @@ function renderResume() {
  if(m.etat==='telechargement'&&m.total){const p=Math.round(m.recu*100/m.total);prog.style.width=p+'%';txt.textContent='Téléchargement de la v'+derniere.n+'… '+p+' % ('+(m.recu/1048576).toFixed(0)+' / '+(m.total/1048576).toFixed(0)+' Mo)';}
  if(m.etat==='installation'){prog.style.width='100%';txt.textContent='Installation en cours : le lecteur va se fermer puis se relancer.';}});
  const r=await app.installer(u);off();occupe=false;go.disabled=false;
- if(r&&r.erreur){txt.textContent='Échec : '+r.erreur+' Réessayez.';}
+ if(r&&r.erreur){txt.textContent=(/^Échec/.test(r.erreur)?'':'Échec : ')+r.erreur+' Vous pouvez réessayer.';}
  };
  tab.onclick=()=>ouvrir(false);
  $('majFermer').onclick=()=>box.classList.remove('open');
