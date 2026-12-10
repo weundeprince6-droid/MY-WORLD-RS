@@ -221,19 +221,32 @@ function configurerPont() {
     const attendu = new RegExp('^https://github\\.com/weundeprince6-droid/MY-WORLD-RS/releases/download/lecteur-pro-v\\d+/Lecteur-Pro-Installation-' + arch + '\\.exe$');
     if (typeof url !== 'string' || !attendu.test(url)) return { erreur: 'Adresse de mise à jour refusée.' };
     const emettre = (m) => { try { e.sender.send('nat:maj-event', m); } catch (err) {} };
+    let etape = 'préparation';
     try {
       const dossier = path.join(os.tmpdir(), 'lecteur-pro-maj'); fs.mkdirSync(dossier, { recursive: true });
       const exe = path.join(dossier, 'Lecteur-Pro-Installation-' + arch + '.exe'), part = exe + '.part';
       supprimerSilencieux(part); supprimerSilencieux(exe);
+      etape = 'téléchargement';
       let dernier = 0;
       await telechargerFichier(url, part, (recu, total) => { if (Date.now() - dernier > 250) { dernier = Date.now(); emettre({ etat: 'telechargement', recu, total }); } });
-      if (fs.statSync(part).size < 1e6) throw new Error('Fichier téléchargé incomplet.');
+      const taille = fs.statSync(part).size;
+      if (taille < 1e6) throw new Error('fichier incomplet (' + taille + ' octets)');
+      const tete = Buffer.alloc(2); const fd = fs.openSync(part, 'r'); fs.readSync(fd, tete, 0, 2, 0); fs.closeSync(fd);
+      if (tete.toString('latin1') !== 'MZ') throw new Error('le fichier téléchargé n’est pas un installateur Windows');
       fs.renameSync(part, exe);
+      etape = 'lancement de l’installateur';
       emettre({ etat: 'installation' });
-      const enfant = spawn(exe, [], { detached: true, stdio: 'ignore' }); enfant.unref();
-      setTimeout(() => app.quit(), 1500);
+      // L'installateur ne doit démarrer qu'une fois le lecteur complètement fermé (sinon il refuse : « Lecteur Pro est en cours d'exécution »).
+      // Une commande indépendante attend ~4 s puis le lance avec « start » (gère aussi la demande d'autorisation de Windows).
+      if (process.platform === 'win32') {
+        const relance = spawn('cmd.exe', ['/d', '/s', '/c', 'ping -n 5 127.0.0.1 >nul & start "" "' + exe + '"'], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
+        relance.on('error', () => {}); relance.unref();
+      } else { const r = await shell.openPath(exe); if (r) throw new Error(r); }
+      setTimeout(() => app.quit(), 800);
       return { ok: true };
-    } catch (err) { return { erreur: String((err && err.message) || err).slice(0, 200) }; }
+    } catch (err) {
+      return { erreur: ('Échec (' + etape + ') : ' + String((err && err.message) || err)).slice(0, 220), dossier: path.join(os.tmpdir(), 'lecteur-pro-maj') };
+    }
   });
   ipcMain.handle('nat:dl-show', async (e, p) => { if (sur(e) && estAutorise(p) && fs.existsSync(p)) shell.showItemInFolder(p); });
 }
