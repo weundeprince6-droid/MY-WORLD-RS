@@ -257,12 +257,31 @@ export function fusionner(listes) { // listes[0] = source prioritaire
   return out;
 }
 
+// Le cache n'est qu'un confort : s'il échoue, la réponse est envoyée quand même.
 async function cached(request, ttl, produce) {
-  const cache = caches.default, key = new Request(request.url, { method: "GET" });
-  const hit = await cache.match(key); if (hit) return hit;
+  const key = new Request(request.url, { method: "GET" });
+  try { const hit = await caches.default.match(key); if (hit) return hit; } catch (e) { console.error("cache.match", e); }
   const res = await produce();
-  if (res.status === 200) { const copy = new Response(res.body, res); copy.headers.set("Cache-Control", "public, max-age=" + ttl); await cache.put(key, copy.clone()); return copy; }
-  return res;
+  if (res.status !== 200) return res;
+  const copy = new Response(res.body, res); copy.headers.set("Cache-Control", "public, max-age=" + ttl);
+  try { await caches.default.put(key, copy.clone()); } catch (e) { console.error("cache.put", e); }
+  return copy;
+}
+
+// Cloudflare limite le nombre d'appels par demande (50 en plan gratuit), redirections comprises.
+// Les redirections sont donc suivies à la main, sur un budget commun à toutes les sources,
+// et un site trop lent est abandonné au bout de 8 secondes.
+export async function lireSource(url, budget) {
+  const signal = AbortSignal.timeout(8000);
+  for (let saut = 0; saut <= 2; saut++) {
+    if (budget.reste <= 0) throw new Error("budget d'appels épuisé");
+    budget.reste--;
+    const r = await fetch(url, { headers: HEADERS, redirect: "manual", signal });
+    const suite = r.status >= 300 && r.status < 400 && r.headers.get("Location");
+    if (!suite) return r;
+    url = new URL(suite, url).href;
+  }
+  throw new Error("trop de redirections");
 }
 
 // Les matchs en direct sont réservés aux abonnés Premium (identifiant + mot de passe).
@@ -296,8 +315,9 @@ export default {
         const day = DAYS[url.searchParams.get("day") || "today"];
         if (!day) return reply({ error: "Jour invalide." }, 400);
         return await cached(request, 15, async () => {
+          const budget = { reste: 40 };
           const res = await Promise.allSettled(SOURCES.map(async (src) => {
-            const r = await fetch(src.site + day + "/", { headers: HEADERS });
+            const r = await lireSource(src.site + day + "/", budget);
             if (!r.ok) throw new Error(src.id + " " + r.status);
             return parseMatches(await r.text(), src.id).map(m => ({ ...m, time: heureRiyad(m.time, src.tz), channel: INCONNU.test(m.channel) ? "" : m.channel, commentator: INCONNU.test(m.commentator) ? "" : m.commentator }));
           }));
@@ -352,6 +372,9 @@ export default {
         });
       }
       return reply({ error: "Route inconnue." }, 404);
-    } catch (e) { return reply({ error: "Erreur serveur." }, 500); }
+    } catch (e) {
+      console.error(route, e);
+      return reply({ error: "Erreur serveur : " + String((e && e.message) || e).slice(0, 120) }, 500);
+    }
   }
 };
