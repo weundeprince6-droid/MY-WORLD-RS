@@ -1104,6 +1104,12 @@ body[data-mode="matchs"] #sidebar #matchsNext:not([hidden]){display:flex}
 #matchsBar button.on{background:var(--accent);border-color:var(--accent)}
 #mpTitle{flex:1;min-width:120px;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mpServers{display:inline-flex;gap:4px;flex-wrap:wrap}
+/* Hors plein écran, la barre est au-dessus de la vidéo (et non par-dessus) : ses boutons ne recouvrent plus ceux du serveur */
+#matchsPane.vue-lecteur:not(:fullscreen) #matchsPlayer{display:flex;flex-direction:column}
+#matchsPane.vue-lecteur:not(:fullscreen) #matchsBar{order:-1;position:relative;flex:none;transform:none;background:#0b1220}
+#matchsPane.vue-lecteur:not(:fullscreen) #matchsPlayerFrame{position:relative;inset:auto;flex:1 1 0;min-height:0;height:auto}
+#matchsPane.vue-lecteur:not(:fullscreen) #matchsHot{display:none}
+#matchsPane #mpOpen{display:none}
 #matchsPane.vue-site #matchsFrame,#matchsPane:fullscreen #matchsFrame{border:0!important;border-radius:0!important;box-shadow:none!important;height:100%!important;flex:1}
 #matchsPane.vue-site #matchsFloat,#matchsPane:fullscreen.vue-site #matchsFloat{position:absolute;top:10px;right:12px;z-index:10;gap:6px}
 #matchsFloat button{padding:7px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.55);color:#fff;cursor:pointer;opacity:.55}
