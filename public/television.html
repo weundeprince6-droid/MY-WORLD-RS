@@ -1053,6 +1053,28 @@ body.has-ticker #tvPane .tv-bottom-bar{flex-shrink:0!important;margin-bottom:0!i
 .mh-but b{color:var(--accent2)}
 .mcard.mh-fin .mmid{font-size:20px}
 .mempty{grid-column:1/-1;padding:18px;border:1px dashed var(--border);border-radius:12px;color:var(--muted);text-align:center}
+/* Matchs en direct : barre sur deux rangées nettes, aide lisible, cartes plus claires */
+body[data-mode="matchs"] #viewer #matchsPane .matchs-head::after{content:"";order:2;flex-basis:100%;height:0}
+body[data-mode="matchs"] #viewer #matchsPane .matchs-head strong{order:0;flex:1 1 auto}
+body[data-mode="matchs"] #viewer #matchsPane .matchs-head #aboChip{order:1}
+body[data-mode="matchs"] #viewer #matchsPane #aboChip{flex:0 1 auto;min-width:0;max-width:100%}
+#matchsPane .matchs-head .mdays{order:3;margin-right:6px}
+#matchsPane .matchs-head #matchsRefresh,#matchsPane .matchs-head #matchsBasket,#matchsPane .matchs-head #matchsHist,#matchsPane .matchs-head #matchsSite{order:4}
+#matchsPane .matchs-head #matchsToTv{order:5;margin-left:auto}
+#matchsPane .matchs-head #matchsBack{order:6}
+body[data-mode="matchs"] #viewer #matchsPane .matchs-help{display:block;overflow:visible;flex:none;border:0!important;background:none!important;padding:0 4px!important;color:var(--muted)}
+#matchsPane #matchsGrid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));grid-auto-rows:max-content}
+#matchsPane .mcard{justify-content:space-between}
+#matchsPane .mcard .mmid{font-size:18px}
+#matchsPane .mcard .mmid .mlive{display:table;margin:4px auto 0;padding:2px 8px;border-radius:999px;background:rgba(255,77,77,.16);color:#ff6b6b!important;white-space:nowrap}
+#matchsPane .mcard[disabled]{opacity:.7;border-style:dashed}
+#matchsPane .mcard[disabled] .mgo{background:transparent;border:1px solid var(--border);color:var(--muted)}
+#matchsPane .mcard.mwebs{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 16px;text-align:left;border-color:var(--accent)}
+#matchsPane .mwebs .mrow{gap:10px;justify-content:flex-start}
+#matchsPane .mwebs .mteam{flex:none;flex-direction:row}
+#matchsPane .mwebs .mmid{min-width:0;font-size:13px;color:var(--accent2)}
+#matchsPane .mwebs .mmeta{flex:1;min-width:180px}
+#matchsPane .mwebs .mgo{margin-left:auto}
 #matchsPane.vue-lecteur,#matchsPane.vue-site,#matchsPane:fullscreen{padding:0!important;gap:0!important;background:#000!important}
 #matchsPane.vue-lecteur .matchs-head,#matchsPane.vue-lecteur .matchs-help,#matchsPane.vue-site .matchs-head,#matchsPane.vue-site .matchs-help,#matchsPane:fullscreen .matchs-head,#matchsPane:fullscreen .matchs-help{display:none!important}
 #matchsPane.vue-lecteur #matchsPlayer{position:relative;flex:1;min-height:0;background:#000}
@@ -1958,7 +1980,7 @@ body.match-lecture #viz,body.match-lecture canvas{display:none!important}
       <section id="matchsPane" class="vue-liste" hidden>
         <div class="matchs-head"><strong>⚽ Matchs en direct</strong><button id="matchsToTv" type="button">📺 Retour à la TV</button><button id="matchsBack" type="button">← Mes fichiers</button><span class="mdays" role="tablist"><button type="button" data-day="yesterday">Hier</button><button type="button" data-day="today" class="on">Aujourd’hui</button><button type="button" data-day="tomorrow">Demain</button></span><button id="matchsRefresh" type="button" title="Actualiser la liste">↻</button><button id="matchsSite" type="button" title="Afficher le site Kooralive complet">🌐 Site complet</button><button id="matchsBasket" type="button" title="Afficher les scores et le programme de basketball VelKoora">🏀 Basketball</button>
           <button id="matchsHist" type="button" title="Revoir les matchs passés : choisissez une date">📅 Historique</button></div>
-        <p class="matchs-help" id="matchsHelp">Choisissez un match : seule la vidéo s’affiche, sans le site autour, et vous pouvez la mettre en plein écran. Les heures sont celles du site Kooralive. Si un match ne démarre pas, essayez un autre serveur ou « Site complet ».</p>
+        <p class="matchs-help" id="matchsHelp">Choisissez un match pour voir la vidéo seule. S’il ne démarre pas, changez de serveur ou ouvrez « Site complet ».</p>
         <div id="matchsGrid" aria-live="polite"></div>
         <div id="matchsPlayer">
           <iframe id="matchsPlayerFrame" title="Lecteur du match" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>
@@ -5043,7 +5065,7 @@ function renderResume() {
    const a = aboLire(), h = document.querySelector('#matchsPane .matchs-head'); if (!h) return;
    let c = $('aboChip'); if (!c) { c = matchsEl('span', '', ''); c.id = 'aboChip'; c.style.cssText = 'font-size:12px;opacity:.9;display:inline-flex;gap:6px;align-items:center'; h.insertBefore(c, $('matchsRefresh')); }
    c.replaceChildren(); if (!a) return;
-   c.append('🎟 ' + (a.username || 'Abonné'));
+   const nom = matchsEl('span', '', '🎟 ' + (a.username || 'Abonné')); nom.style.cssText = 'min-width:0;overflow:hidden;text-overflow:ellipsis'; c.append(nom);
    const o = matchsEl('button', '', 'Se déconnecter'); o.type = 'button'; o.addEventListener('click', async () => { try { await fetch(LICENCES_API + 'lecteurProSubscriberLogout', { method: 'POST', headers: { Authorization: 'Bearer ' + a.token } }); } catch (e) {} aboEcrire(null); alerteBase = null; alertePoll(); matchsBarreCompte(); matchsCharger(); });
    c.append(o);
  }
@@ -5185,16 +5207,16 @@ function renderResume() {
    const row = matchsEl('div', 'mrow');
    const eq = (nom, logo) => { nom=matchsNomAnglais(nom, logo); const t = matchsEl('div', 'mteam'); if (logo) { const i = document.createElement('img'); i.src = logo; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.style.visibility = 'hidden'; }; t.appendChild(i); } const n = matchsEl('span', '', nom); n.dir = 'auto'; t.appendChild(n); return t; };
    const mid = matchsEl('div', 'mmid');
-   if (m.status === 'upcoming') mid.append(matchsHeureLocale(m.time, matchsJour)); else { const nul = !(parseInt(m.homeGoals, 10) > 0 || parseInt(m.awayGoals, 10) > 0); mid.append(m.status === 'live' && nul ? 'EN DIRECT' : (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')); mid.appendChild(matchsEl('small', m.status === 'live' ? 'mlive' : '', matchsFr(m.state) || (m.status === 'live' ? 'En direct' : 'Terminé'))); }
+   if (m.status === 'upcoming') mid.append(matchsHeureLocale(m.time, matchsJour)); else { const nul = !(parseInt(m.homeGoals, 10) > 0 || parseInt(m.awayGoals, 10) > 0); mid.append(m.status === 'live' && nul ? 'VS' : (m.homeGoals || '0') + ' - ' + (m.awayGoals || '0')); mid.appendChild(matchsEl('small', m.status === 'live' ? 'mlive' : '', m.status === 'live' ? '● En direct' : matchsFr(m.state) || 'Terminé')); }
    row.append(eq(m.home, m.homeLogo), mid, eq(m.away, m.awayLogo)); c.appendChild(row);
    const meta = [matchsFr(m.league), m.channel && !/^غير/.test(m.channel) ? matchsFr(m.channel) : ''].filter(Boolean).join(' · ');
    if (meta) { const x = matchsEl('div', 'mmeta', meta); x.dir = 'auto'; c.appendChild(x); }
-   c.appendChild(matchsEl('span', 'mgo', m.link ? '▶ Regarder' : 'Lecteur pas encore disponible'));
+   c.appendChild(matchsEl('span', 'mgo', m.link ? '▶ Regarder' : 'Bientôt disponible'));
    if (m.link) c.addEventListener('click', () => matchsOuvrir(m));
    return c;
  }
  function matchsCarteWEBS() {
-   const c = matchsEl('button', 'mcard'); c.type = 'button';
+   const c = matchsEl('button', 'mcard mwebs'); c.type = 'button';
    const row = matchsEl('div', 'mrow');
    const name = matchsEl('div', 'mteam');
    name.appendChild(matchsEl('span', '', '⚽'));
@@ -5327,7 +5349,7 @@ function renderResume() {
      const directs = matchsListeData.filter(m => m && m.status === 'live');
      g.replaceChildren(matchsCarteWEBS());
      if (!directs.length) g.appendChild(matchsEl('div', 'mempty', matchsJour === 'today' ? 'Aucun match actuellement signalé en direct par Kooralive. La liste se resynchronise automatiquement.' : 'Aucun match en direct pour ce jour.'));
-     directs.forEach(m => g.appendChild(matchsCarte(m)));
+     [...directs].sort((x, y) => !!y.link - !!x.link).forEach(m => g.appendChild(matchsCarte(m))); // les matchs regardables d'abord
      matchsProchainsAfficher();
    } catch (e) {
      if (seq !== matchsLoadSeq) return;
