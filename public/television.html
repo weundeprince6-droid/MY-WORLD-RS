@@ -3536,14 +3536,53 @@ function navAccueil() {
   document.body.classList.remove('tv-fullscreen'); readerApp.classList.remove('panel-open'); readerApp.classList.add('reader-home');
   document.querySelectorAll('#tabs button.active').forEach(b => b.classList.remove('active'));
 }
-// Actions utilisées par les boutons « Fermer »
-window.mwFermer = { accueil: navAccueil, media: () => {
-  audio.pause(); video.pause();
-  setTimeout(() => { // laisse le temps d'enregistrer la position de reprise
-    current = -1; setMode('empty'); $('youtubeFrame')?.setAttribute('src', 'about:blank');
-    $('nowPlaying').textContent = 'Aucun média'; renderList(); navAccueil();
-  }, 150);
-} };
+// Historique des écrans : « Fermer » et « Retour » reviennent à l'écran précédent (l'accueil seulement s'il n'y en a pas).
+const VUE_OUVRIR = { matchsPane: 'matchsBarTab', webReaderPane: 'webReaderTab', radioPane: 'radioTab', spotifyPane: 'spotifyTab', tvDrivePane: 'tvDriveTab', mesFilmsPane: 'mesFilmsTab', youtubePane: 'youtubeTab', fifaPane: 'fifaTab', tvPane: 'tvTab' };
+function vueActuelle() {
+  if (readerApp.classList.contains('reader-home')) return 'accueil';
+  const v = ['tvGallery', 'matchsPane', 'goalsPane', 'fifaPane', 'webReaderPane', 'radioPane', 'spotifyPane', 'tvDrivePane', 'mesFilmsPane', 'youtubePane', 'tvPane'].find(navVisible);
+  return v || 'lib:' + filter + ':' + (items[current] && document.body.dataset.mode !== 'gallery' ? 'media' : 'liste');
+}
+const vuePile = [];
+let vueCourante = 'accueil', vueEnRetour = false;
+function vueSuivre() {
+  if (vueEnRetour) return;
+  const v = vueActuelle(); if (v === vueCourante) return;
+  vuePile.push(vueCourante); if (vuePile.length > 30) vuePile.shift();
+  vueCourante = v;
+}
+function vueAfficher(v) {
+  navAccueil();
+  if (v === 'accueil') return;
+  readerApp.classList.remove('reader-home');
+  if (v === 'tvGallery') { $('tvTab')?.click(); $('tvGalBtn')?.click(); return; }
+  if (v === 'goalsPane') { goalsShow(); return; }
+  if (v.startsWith('lib:')) { document.querySelector('#tabs button[data-filter="' + v.split(':')[1] + '"]')?.click(); return; }
+  $(VUE_OUVRIR[v])?.click();
+}
+function vueRetour() {
+  vueSuivre();
+  // Dans « Matchs en direct » : on revient d'abord à la liste des matchs.
+  const mp = $('matchsPane');
+  if (navVisible('matchsPane') && /vue-(lecteur|site)/.test(mp.className)) { $(mp.classList.contains('vue-site') ? 'matchsList' : 'mpBack')?.click(); return; }
+  if (navVisible('matchsPane') && (matchsModeHist || matchsModeBasket)) { mp.querySelector('.mdays button[data-day="today"]')?.click(); return; }
+  const ici = vueCourante;
+  let v = vuePile.pop();
+  while (v === ici) v = vuePile.pop();
+  v = v || 'accueil';
+  vueEnRetour = true;
+  const finir = () => {
+    vueAfficher(v);
+    setTimeout(() => { vueCourante = vueActuelle(); vueEnRetour = false; }, 100);
+  };
+  if (ici.endsWith(':media') && !v.endsWith(':media')) { // fermer le média ouvert
+    audio.pause(); video.pause();
+    setTimeout(() => { current = -1; setMode('empty'); $('youtubeFrame')?.setAttribute('src', 'about:blank'); $('nowPlaying').textContent = 'Aucun média'; renderList(); finir(); }, 150);
+  } else finir();
+}
+document.addEventListener('click', () => setTimeout(vueSuivre, 80), true);
+setInterval(() => { if (!document.hidden) vueSuivre(); }, 400);
+window.mwFermer = { retour: vueRetour };
 // Vue « lecteur » (fichier chargé, ni accueil ni autre rubrique) : le retour ramène aussi à l'accueil (touche Échap, Alt+←, souris, bouton retour Android)
 const navLecteurOuvert = () => { const it = items[current]; return !readerApp.classList.contains('reader-home') && !(it && it.type === 'image') && filter !== 'image' && !navOuvert() && !(document.getElementById('convPanel') && !document.getElementById('convPanel').hidden); };
 const navPeutRetour = () => navOuvert() || navLecteurOuvert();
@@ -3554,11 +3593,11 @@ new MutationObserver(() => { if (readerApp.classList.contains('reader-home')) pa
 function lecteurRetour() {
   if (readerApp.classList.contains('panel-open')) { readerApp.classList.remove('panel-open'); return; }
   const g = $('tvGallery');
-  if (g && !g.hidden) { const c = $('tvGalClose'); if (c && !c.hidden) { g.hidden = true; return; } navAccueil(); return; }
+  if (g && !g.hidden) { const c = $('tvGalClose'); if (c && !c.hidden) { g.hidden = true; return; } vueRetour(); return; }
   const mp = $('matchsPane');
-  if (mp && !mp.hidden && /vue-(lecteur|site)/.test(mp.className)) { $('matchsBack')?.click(); return; }
+  if (mp && !mp.hidden && /vue-(lecteur|site)/.test(mp.className)) { vueRetour(); return; }
   const yt = $('ytRetour'); if (yt && !yt.hidden && yt.getClientRects().length) { yt.click(); return; }
-  navAccueil();
+  vueRetour();
 }
 { const b = document.createElement('button'); b.id = 'navRetour'; b.type = 'button'; b.hidden = true; b.textContent = '← Retour'; b.title = 'Revenir en arrière (Échap)';
   b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9998;padding:10px 16px;border-radius:999px;border:1px solid var(--border);background:rgba(8,18,29,.88);color:#fff;font:700 14px/1 inherit;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,.35)';
@@ -6410,7 +6449,7 @@ setInterval(()=>{if(!document.hidden)playbackDockRefresh();},1500);
    ['#tvPane', '.tv-globalbar'], ['#fifaPane', '.matchs-head'], ['#matchsPane', '.matchs-head'], ['#matchsPane', '#matchsBar'], ['#matchsPane', '#matchsFloat'], ['#goalsPane', '.goals-head']
   ].forEach(([vue, barre]) => {
     const v = el(vue); if (!v) return;
-    const b = bouton(() => window.mwFermer.accueil()), h = barre && v.querySelector(barre);
+    const b = bouton(() => window.mwFermer.retour()), h = barre && v.querySelector(barre);
     if (h) { h.appendChild(b); return; }
     const r = document.createElement('div'); r.className = 'mw-rangee'; r.appendChild(b); v.prepend(r);
   });
@@ -6433,12 +6472,12 @@ setInterval(()=>{if(!document.hidden)playbackDockRefresh();},1500);
   });
   // 3) Galerie des chaînes, miniatures PDF et média ouvert.
   const galerie = el('#tvGallery .tg-top');
-  if (galerie) galerie.appendChild(bouton(() => { const c = el('#tvGalClose'); if (c && !c.hidden) el('#tvGallery').hidden = true; else window.mwFermer.accueil(); }));
+  if (galerie) galerie.appendChild(bouton(() => { const c = el('#tvGalClose'); if (c && !c.hidden) el('#tvGallery').hidden = true; else window.mwFermer.retour(); }));
   const miniatures = el('#pdfPanneau .pdfOnglets');
   if (miniatures) miniatures.appendChild(bouton(() => el('#pdfPanneauBtn').click(), '✕'));
   const titre = el('#titleBar');
   if (titre) {
-    const fermerMedia = bouton(() => window.mwFermer.media());
+    const fermerMedia = bouton(() => window.mwFermer.retour());
     fermerMedia.id = 'mwFermerMedia'; titre.appendChild(fermerMedia);
     const maj = () => { fermerMedia.hidden = document.body.dataset.mode === 'empty' || !document.body.dataset.mode || document.body.dataset.mode === 'matchs'; };
     new MutationObserver(maj).observe(document.body, { attributes: true, attributeFilter: ['data-mode'] }); maj();
