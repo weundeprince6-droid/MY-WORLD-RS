@@ -2375,6 +2375,7 @@ function toast(msg, label, action, duration = 7000) {
   const t = $('toast'); t.innerHTML = '';
   const s = document.createElement('span'); s.textContent = msg; t.appendChild(s);
   if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { action(); t.classList.remove('show'); clearTimeout(toastT); }; t.appendChild(b); }
+  const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Fermer'; x.onclick = () => { t.classList.remove('show'); clearTimeout(toastT); }; t.appendChild(x);
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), duration);
 }
 
@@ -2746,6 +2747,7 @@ function tvProgrammerSuivant() {
   const lancer = () => { tvAnnulerSuivant(); play(n); };
   card.querySelector('.tv-next-play').addEventListener('click', lancer);
   card.querySelector('.tv-next-cancel').addEventListener('click', tvAnnulerSuivant);
+  const fermer = document.createElement('button'); fermer.type = 'button'; fermer.className = 'mw-x'; fermer.textContent = '✕ Fermer'; fermer.addEventListener('click', tvAnnulerSuivant); card.appendChild(fermer);
   tvNextInterval = setInterval(() => { left--; if (count.isConnected) count.textContent = 'Lecture dans ' + left + ' s'; }, 1000);
   tvNextTimer = setTimeout(lancer, 5000);
 }
@@ -3534,6 +3536,14 @@ function navAccueil() {
   document.body.classList.remove('tv-fullscreen'); readerApp.classList.remove('panel-open'); readerApp.classList.add('reader-home');
   document.querySelectorAll('#tabs button.active').forEach(b => b.classList.remove('active'));
 }
+// Actions utilisées par les boutons « Fermer »
+window.mwFermer = { accueil: navAccueil, media: () => {
+  audio.pause(); video.pause();
+  setTimeout(() => { // laisse le temps d'enregistrer la position de reprise
+    current = -1; setMode('empty'); $('youtubeFrame')?.setAttribute('src', 'about:blank');
+    $('nowPlaying').textContent = 'Aucun média'; renderList(); navAccueil();
+  }, 150);
+} };
 // Vue « lecteur » (fichier chargé, ni accueil ni autre rubrique) : le retour ramène aussi à l'accueil (touche Échap, Alt+←, souris, bouton retour Android)
 const navLecteurOuvert = () => { const it = items[current]; return !readerApp.classList.contains('reader-home') && !(it && it.type === 'image') && filter !== 'image' && !navOuvert() && !(document.getElementById('convPanel') && !document.getElementById('convPanel').hidden); };
 const navPeutRetour = () => navOuvert() || navLecteurOuvert();
@@ -6381,6 +6391,59 @@ setInterval(()=>{if(!document.hidden)playbackDockRefresh();},1500);
 
 })();
 
+</script>
+<script>
+// Bouton « Fermer » sur tout ce qui peut s'afficher dans le lecteur.
+(() => {
+  const el = (s) => document.querySelector(s);
+  const style = document.createElement('style');
+  style.textContent = '.mw-ferme{display:none!important}.mw-x{flex:none;padding:6px 11px!important;border-radius:9px;border:1px solid rgba(255,107,107,.55)!important;background:rgba(120,20,30,.75)!important;color:#fff!important;font:700 12.5px/1.2 inherit;cursor:pointer;white-space:nowrap;width:auto!important;height:auto!important}'
+    + '.mw-rangee{display:flex;justify-content:flex-end;margin-bottom:8px}#matchsPane .matchs-head .mw-x{order:7}#tvDailyQuota .mw-x,#matchsNext .mw-x{align-self:flex-end;margin-top:6px}#convPanel .mw-x{display:block;margin:8px 0 0 auto}#goalsScoreboard .mw-x{margin:6px}';
+  document.head.appendChild(style);
+  const bouton = (action, texte) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mw-x'; b.textContent = texte || '✕ Fermer'; b.title = 'Fermer';
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); action(); });
+    return b;
+  };
+  // 1) Rubriques : « Fermer » ramène à l'accueil du lecteur.
+  [['#mesFilmsPane'], ['#tvDrivePane'], ['#spotifyPane'], ['#youtubePane', '.yt-topbar'], ['#webReaderPane', '.web-reader-head'], ['#radioPane', '.radio-head-actions'],
+   ['#tvPane', '.tv-globalbar'], ['#fifaPane', '.matchs-head'], ['#matchsPane', '.matchs-head'], ['#matchsPane', '#matchsBar'], ['#matchsPane', '#matchsFloat'], ['#goalsPane', '.goals-head']
+  ].forEach(([vue, barre]) => {
+    const v = el(vue); if (!v) return;
+    const b = bouton(() => window.mwFermer.accueil()), h = barre && v.querySelector(barre);
+    if (h) { h.appendChild(b); return; }
+    const r = document.createElement('div'); r.className = 'mw-rangee'; r.appendChild(b); v.prepend(r);
+  });
+  // 2) Fenêtres, bandeaux et messages : on les masque. Ils réapparaissent pour un nouveau message ou à la prochaine ouverture.
+  const masquables = [
+    ['#syncBar', (e) => e.textContent], ['#matchsMsg', (e) => e.textContent], ['#tvDailyQuota'], ['#goalsScoreboard'], ['#matchsNext'],
+    ['#convPanel', (e) => e.querySelector('.cp-titre').textContent + e.classList.contains('err') + e.classList.contains('ok')]
+  ];
+  masquables.forEach(([sel, cle]) => {
+    const e = el(sel); if (!e) return;
+    const lire = () => cle ? cle(e).replace('✕', '') : '';
+    let vu = '';
+    const b = bouton(() => { vu = lire(); e.classList.add('mw-ferme'); }, '✕');
+    const suivre = () => {
+      if (e.classList.contains('mw-ferme') && (e.hidden || (cle && lire() !== vu))) e.classList.remove('mw-ferme');
+      if (!b.isConnected && !e.hidden && e.childNodes.length) e.appendChild(b); // le contenu a été réécrit
+    };
+    new MutationObserver(suivre).observe(e, { attributes: true, childList: true, subtree: true, characterData: true });
+    suivre();
+  });
+  // 3) Galerie des chaînes, miniatures PDF et média ouvert.
+  const galerie = el('#tvGallery .tg-top');
+  if (galerie) galerie.appendChild(bouton(() => { const c = el('#tvGalClose'); if (c && !c.hidden) el('#tvGallery').hidden = true; else window.mwFermer.accueil(); }));
+  const miniatures = el('#pdfPanneau .pdfOnglets');
+  if (miniatures) miniatures.appendChild(bouton(() => el('#pdfPanneauBtn').click(), '✕'));
+  const titre = el('#titleBar');
+  if (titre) {
+    const fermerMedia = bouton(() => window.mwFermer.media());
+    fermerMedia.id = 'mwFermerMedia'; titre.appendChild(fermerMedia);
+    const maj = () => { fermerMedia.hidden = document.body.dataset.mode === 'empty' || !document.body.dataset.mode || document.body.dataset.mode === 'matchs'; };
+    new MutationObserver(maj).observe(document.body, { attributes: true, attributeFilter: ['data-mode'] }); maj();
+  }
+})();
 </script>
 </body>
 </html>
